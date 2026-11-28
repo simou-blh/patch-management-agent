@@ -92,6 +92,30 @@ assessing nothing is a failure to report, not a clean result.
 - `priority` uses the plan values. How it is derived from urgency is decided in Sprint 2.
   Until then a package with an unknown source uses `medium`, which is enforced.
 
+## Matching evidence to advisories
+
+`patch_agent.matching.assess(evidence, cache, assessed_at=...)` turns a contract-v1
+evidence record and an advisory cache into a validated assessment result. It is offline and
+deterministic: the caller supplies the assessment time, nothing is fetched, and freshness
+stays the collector's job. Evidence has no release field, so the caller must make sure the
+hosts run the cache's release.
+
+- A host whose inspection failed is refused, and so is a package whose installed or source
+  version does not parse: fix the evidence instead of recording a guess.
+- Each package is looked up by its evidence **source** name; no advisory means
+  `no_known_advisory`. A null source cannot be matched: uncertain, deferred, `medium`.
+- Only candidates **newer than the installed version** (Debian ordering) are considered, with
+  the same source package name and a known source version. The **lowest** one whose source
+  version is at or after every affected fixed version is proposed. A candidate whose source
+  is null is never assumed to be fixed: the package defers while one newer candidate has an
+  unknown source and none resolves the advisory. The evidence producer must fill the
+  candidate source before a real patch can be proposed.
+- Open advisories and undetermined advisories defer the whole package.
+- Priority: Debian `unimportant` and `low` give `low`, `medium` and `high` map to themselves,
+  anything else gives `medium`; a package takes the highest priority among its non-fixed
+  findings, and `critical` is never automatic.
+- The result carries the digests of both inputs, so a consumer can check what was assessed.
+
 ## Mapping to a plan package
 
 A result with a decision maps onto an item of [plan.schema.json](../schemas/plan.schema.json):
