@@ -174,6 +174,44 @@ If the clone fails with `Could not connect to github.com port 443`, that is
 host-network flakiness seen on this setup: re-run the task. Do not "fix" it by
 weakening any check.
 
+## 7b. Local git mirror (recommended when the network is flaky)
+
+Task runs re-fetch the repository on every execution, so container→GitHub
+flakiness breaks runs intermittently. A host-side mirror removes that
+dependency entirely (the mirror shown here also carries the merged
+`ansible.cfg` host-key fix, so it is safe to recreate the container after
+installing it):
+
+1. Build the mirror **without GitHub** from an existing clone:
+   ```bash
+   git clone --mirror C:\Users\hp\OneDrive\Bureau\patch-management-agent C:\lab\git-mirror\patch-management-agent.git
+   ```
+2. Mount it plus a system gitconfig into the container (`compose.yml`):
+   ```yaml
+   - C:\lab\git-mirror:/opt/git-mirror:ro
+   - ./lab/gitconfig:/etc/gitconfig:ro
+   ```
+   with `lab/gitconfig` containing:
+   ```ini
+   [safe]
+       directory = /opt/git-mirror/patch-management-agent.git
+   ```
+   (the bind mount appears root-owned, and git refuses "dubious ownership"
+   without this; env-var git config does not reach the task runner)
+3. Point the repository object at the mirror (operator, via UI or API):
+   `git_url = file:///opt/git-mirror/patch-management-agent.git`
+4. **Maintenance:** refresh the mirror when the network cooperates:
+   `git -C C:\lab\git-mirror\patch-management-agent.git remote update`
+   (or re-clone from GitHub/Gitea). Until refreshed, tasks run the mirrored
+   commit, not the newest upstream state.
+
+**Auth-key fact (corrects an earlier assumption):** Vagrant generates a
+**different SSH keypair per machine**, so one Semaphore key-store entry only
+authenticates to one VM. Either push one common public key into all three
+VMs' `authorized_keys` (done 2026-11-30, keeping the single key-store entry),
+or create three key-store entries and bind them per host. The WSL control
+node is unaffected (`sync_lab_keys.sh` already maps per-machine keys).
+
 ## 8. Durability matrix (what survives what)
 
 | Event | Survives | Lost |
