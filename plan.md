@@ -153,7 +153,7 @@ Splitting an already-completed checkpoint cannot increase its total weight above
   - [ ] S1.4d — A reproducible vulnerable-package fixture specifies obtainable vulnerable, fixed and previous versions with reset requirements.
 - [ ] S1.5 — Dhia + Ahmed + team: passing foundation/collector CI, reviewed setup/runbook and acceptance checklist, and recorded real inventory/candidate evidence for all three hosts. Deployment remains blocked.
   - [x] S1.5a — Reviewed Sprint 1 runbook, acceptance checklist, dated local verification and machine-specific setup notes are merged; live checks are explicitly pending. Evidence: [merged PR #4](https://github.com/simou-blh/patch-management-agent/pull/4), [merged PR #5](https://github.com/simou-blh/patch-management-agent/pull/5); [runbook local results](docs/runbook.md#3-verified-local-commands-windows-powershell-repo-root) and [dated validation record](docs/validation.md#update-2026-10-31).
-  - [ ] S1.5b — Dhia records passing foundation/collector CI, including contract, freshness, incomplete-evidence and partial-host-error tests.
+  - [x] S1.5b — Dhia records passing foundation/collector CI, including contract, freshness, incomplete-evidence and partial-host-error tests. Evidence: [merged PR #9](https://github.com/simou-blh/patch-management-agent/pull/9); [CI run 42249355848](https://github.com/simou-blh/patch-management-agent/actions/runs/42249355848); [collector tests](tests/test_collector.py), [readiness tests](tests/test_evidence_readiness.py) and [partial-host contract test](tests/test_collector_contract.py); re-verified on `dhya/sprint2-3+review` at merge `7e78843` — 441 passed, 400 skipped locally.
   - [ ] S1.5c — Taha and Dhia record real SSH/osquery inventory and trusted candidate output for vm-01, vm-02 and vm-03 from successful read-only Semaphore inspection.
   - [ ] S1.5d — The team confirms the day-1 interface decisions and demonstrates the integrated Sprint 1 acceptance walkthrough, including blocked approved/unapproved deployments, with the verified runbook updated accordingly.
 <!-- sprint:1:end -->
@@ -166,6 +166,10 @@ Splitting an already-completed checkpoint cannot increase its total weight above
 - [ ] S2.3 — Meftah: advisory/candidate validation and APT simulation reject dependency expansion, removals and unsupported actions; verification/recovery policies and executor/report contracts are fixed.
 - [ ] S2.4 — Abderaouf: preflight checks privileges, disk, APT health/locks, drift and candidate availability; previous package artifacts, configuration backups and service policies are verified.
 - [ ] S2.5 — Dhia + Ahmed + team: negative/integration tests pass; a documented real assessment produces an evidence-backed plan, and failed readiness/evidence blocks execution. Deployment remains blocked.
+  - [ ] S2.5a — Negative matrix for Debian version and advisory semantics: epochs, revisions, binary/source versions, invalid versions and uncertain findings.
+  - [ ] S2.5b — Negative matrix for execution readiness: dependency-scope expansion, invalid policies and failed preflight/backup prerequisites.
+  - [ ] S2.5c — Assessment-to-plan integration through MCP with controlled fixture data, including stale and adversarial evidence.
+  - [ ] S2.5d — A documented real assessment of lab evidence produces an evidence-backed plan whose failed readiness or evidence blocks execution.
 <!-- sprint:2:end -->
 
 ### Sprint 3 — Approved canary, recovery and reports
