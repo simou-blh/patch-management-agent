@@ -212,6 +212,12 @@ VMs' `authorized_keys` (done 2026-11-30, keeping the single key-store entry),
 or create three key-store entries and bind them per host. The WSL control
 node is unaffected (`sync_lab_keys.sh` already maps per-machine keys).
 
+**API trap:** updating a key-store entry's private key with `PUT /keys/{id}`
+is silently ignored — the runner keeps using the old key. Replace the key
+instead: `POST /keys` with the correct private key, re-point the inventory and
+repository `ssh_key_id`, delete the stale entry, and restart the container if
+the runner cached the old one.
+
 ## 8. Durability matrix (what survives what)
 
 | Event | Survives | Lost |
