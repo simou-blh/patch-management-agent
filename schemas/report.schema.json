@@ -1,16 +1,60 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Foundation deployment request report (extend for live rollout)",
-  "type": "object", "additionalProperties": false,
+  "title": "Deployment report v2 (blocked request or full rollout)",
+  "description": "Foundation blocked requests and coordinator rollout reports. Schema validity never establishes trust in the outcome.",
+  "type": "object",
+  "additionalProperties": false,
   "required": ["run_id", "timestamp", "plan_hash", "approval", "final_status", "reason", "jobs", "recovery"],
   "properties": {
     "run_id": {"type": "string"},
     "timestamp": {"type": "string", "format": "date-time"},
     "plan_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "expected_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "approval": {"enum": ["pending", "approved", "rejected"]},
-    "final_status": {"const": "blocked"},
-    "reason": {"type": "string"},
-    "jobs": {"type": "array", "maxItems": 0},
-    "recovery": {"type": "array", "maxItems": 0}
-  }
+    "final_status": {"enum": ["blocked", "completed", "stopped"]},
+    "reason": {"type": ["string", "null"]},
+    "jobs": {"type": "array"},
+    "recovery": {"type": "array"},
+    "stopped_at": {"type": ["string", "null"]},
+    "skipped": {"type": "array", "items": {"type": "string"}},
+    "hosts": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["host", "role", "outcome", "reason", "results"],
+        "properties": {
+          "host": {"type": "string"},
+          "role": {"enum": ["canary", "fleet"]},
+          "outcome": {"enum": ["succeeded", "blocked", "recovery_unverified", "recovery_failed", "nothing_to_patch"]},
+          "reason": {"type": ["string", "null"]},
+          "results": {
+            "type": "object",
+            "description": "Stage-name keyed v1 envelopes (preflight/patch/verify/recover) exactly as emitted."
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"final_status": {"const": "blocked"}}, "required": ["final_status"]},
+      "then": {
+        "properties": {
+          "jobs": {"type": "array", "maxItems": 0},
+          "recovery": {"type": "array", "maxItems": 0}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"final_status": {"enum": ["completed", "stopped"]}}, "required": ["final_status"]},
+      "then": {
+        "required": ["hosts", "skipped", "stopped_at"],
+        "properties": {
+          "stopped_at": {"type": ["string", "null"]},
+          "skipped": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  ]
 }

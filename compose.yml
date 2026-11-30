@@ -12,10 +12,15 @@ services:
       SEMAPHORE_ADMIN_PASSWORD: ${SEMAPHORE_ADMIN_PASSWORD:?Set SEMAPHORE_ADMIN_PASSWORD in .env}
       SEMAPHORE_ACCESS_KEY_ENCRYPTION: ${SEMAPHORE_ACCESS_KEY_ENCRYPTION:?Set encryption key in .env}
       SEMAPHORE_PLAYBOOK_PATH: /tmp/semaphore
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /opt/git-mirror/patch-management-agent.git
     volumes:
       - semaphore_config:/etc/semaphore
       - semaphore_tmp:/tmp/semaphore
-      - ./lab/semaphore_known_hosts:/home/semaphore/.ssh/known_hosts:ro 
+      - ./lab/semaphore_known_hosts:/home/semaphore/.ssh/known_hosts:ro
+      - C:\lab\git-mirror:/opt/git-mirror:ro
+      - ./lab/gitconfig:/etc/gitconfig:ro 
 
   # Opt in only to test the upstream transport. Never register it in OpenCode.
   semaphore-mcp:
