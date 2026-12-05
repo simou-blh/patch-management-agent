@@ -1,0 +1,197 @@
+{
+ "jq": {
+  "CVE-2026-41257": {
+   "description": "jq is a command-line JSON processor. In 1.8.1 and earlier, the jq bytecode VM's data stack tracks its allocation size in a signed int. When the stack grows beyond ≈1 GiB (via deeply nested generator forks), the doubling arithmetic overflows. The wrapped value is passed to realloc and then used for a memmove with attacker-influenced offsets.",
+   "debianbug": 1136445,
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "resolved",
+     "repositories": {
+      "bookworm": "1.6-2.1+deb12u2",
+      "bookworm-security": "1.6-2.1+deb12u3"
+     },
+     "fixed_version": "1.6-2.1+deb12u2",
+     "urgency": "not yet assigned"
+    },
+    "forky": {
+     "status": "resolved",
+     "repositories": {
+      "forky": "1.8.2-1"
+     },
+     "fixed_version": "1.8.1-6",
+     "urgency": "not yet assigned"
+    },
+    "trixie": {
+     "status": "resolved",
+     "repositories": {
+      "trixie": "1.7.1-6+deb13u4",
+      "trixie-security": "1.7.1-6+deb13u4"
+     },
+     "fixed_version": "1.7.1-6+deb13u3",
+     "urgency": "not yet assigned"
+    }
+   }
+  }
+ },
+ "rsync": {
+  "CVE-2026-70458": {
+   "description": "rsync 3.0.0 before 3.5.0 contains an out-of-bounds write vulnerability that allows attackers to corrupt memory by triggering HLINK_BUMP processing on file entries with the FLAG_HLINKED flag set while the hard-link preservation option is inactive. Attackers can exploit the missing F_SUM field in the file_struct layout to access memory past the end of the allocated structure, corrupting adjacent heap or stack data.",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "resolved",
+     "repositories": {
+      "bookworm": "3.2.7-1+deb12u6",
+      "bookworm-security": "3.5.0+ds1-0+deb12u1"
+     },
+     "fixed_version": "3.5.0+ds1-0+deb12u1",
+     "urgency": "not yet assigned"
+    },
+    "trixie": {
+     "status": "resolved",
+     "repositories": {
+      "trixie": "3.5.0+ds1-0+deb13u2",
+      "trixie-security": "3.5.0+ds1-0+deb13u1"
+     },
+     "fixed_version": "3.5.0+ds1-0+deb13u1",
+     "urgency": "not yet assigned"
+    }
+   }
+  }
+ },
+ "demo-source": {
+  "CVE-2026-0001": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "resolved",
+     "fixed_version": "1:1.0-2",
+     "urgency": "high"
+    }
+   }
+  },
+  "CVE-2026-0010": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "open",
+     "urgency": "low"
+    }
+   }
+  },
+  "CVE-2026-0011": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "undetermined",
+     "urgency": "not yet assigned"
+    }
+   }
+  },
+  "CVE-2026-0012": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "trixie": {
+     "status": "resolved",
+     "fixed_version": "2.0-1",
+     "urgency": "high"
+    }
+   }
+  }
+ },
+ "other-source": {
+  "CVE-2026-0020": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "resolved",
+     "fixed_version": "0",
+     "urgency": "unimportant"
+    }
+   }
+  }
+ },
+ "weird-source": {
+  "CVE-2026-0030": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "resolved",
+     "urgency": "medium"
+    }
+   }
+  },
+  "CVE-2026-0031": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "resolved",
+     "fixed_version": "not a version!",
+     "urgency": "medium"
+    }
+   }
+  },
+  "CVE-2026-0032": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "not-affected",
+     "urgency": "low"
+    }
+   }
+  },
+  "CVE-2026-0033": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "open",
+     "urgency": "weird"
+    }
+   }
+  },
+  "bad id!": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "open",
+     "urgency": "low"
+    }
+   }
+  }
+ },
+ "Bad Name": {
+  "CVE-2026-0040": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "bookworm": {
+     "status": "open",
+     "urgency": "low"
+    }
+   }
+  }
+ },
+ "trixie-only": {
+  "CVE-2026-0050": {
+   "description": "SYNTHETIC test entry",
+   "scope": "local",
+   "releases": {
+    "trixie": {
+     "status": "open",
+     "urgency": "low"
+    }
+   }
+  }
+ }
+}

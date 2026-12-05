@@ -116,6 +116,27 @@ hosts run the cache's release.
   findings, and `critical` is never automatic.
 - The result carries the digests of both inputs, so a consumer can check what was assessed.
 
+## Building the cache from the Debian tracker
+
+`patch_agent.advisory_cache` turns a saved copy of the Debian security tracker data
+(`https://security-tracker.debian.org/tracker/data/json`) into an advisory cache for one
+release. It is offline: it does not download anything, and the file must already be saved.
+
+    python -m patch_agent.advisory_cache --input tracker.json --release bookworm \
+        --output advisory-cache.json
+
+- Advisories with no entry for the release are left out. A release with no advisory at all
+  is an error, so a misspelled release cannot produce an empty "clean" cache.
+- `resolved` keeps its fixed version (`0` means not affected in this release). A resolved
+  entry without a usable fixed version, or with an unknown status, becomes `undetermined`
+  rather than fixed, so the package defers. An unknown urgency becomes `not yet assigned`.
+- A source package name or advisory id the contract cannot hold is skipped. The command
+  prints how many records were adjusted or skipped.
+- `fetched_at` defaults to the modification time of the saved file, which is when the data
+  was saved. The output is validated with `validate_advisory_cache` and written atomically.
+- On 2026-11-29 the tracker contained only the statuses `open`, `resolved` and
+  `undetermined`, and only the six urgencies the contract allows.
+
 ## Mapping to a plan package
 
 A result with a decision maps onto an item of [plan.schema.json](../schemas/plan.schema.json):
