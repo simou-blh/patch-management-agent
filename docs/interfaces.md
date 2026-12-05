@@ -73,7 +73,7 @@ submission or execution.
 Validators only: `patch_agent/assessment.py` and
 [assessment-contract.md](assessment-contract.md). Nothing fetches advisory data,
 reads the evidence store or feeds `submit_plan`. Matching (S2.2) and plan
-generation are not implemented. Which MCP server will expose assessment is
+generation exist as offline modules (`patch_agent.matching`, `patch_agent.plan_generator`). Which MCP server will expose assessment is
 undecided; see [assessment-workflow.md](assessment-workflow.md) section 5.
 
 ## Preflight readiness
