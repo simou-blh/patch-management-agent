@@ -22,7 +22,7 @@ Both lines of work cover the same three jobs. Keep one of each, then adapt the o
 | Rollout | `rollout.py`: `run_rollout(state, executor, expected_hash=)` | `coordinator.py`: `Coordinator(runner).run(plan, ...)` |
 
 Proposed owner of each decision: Baha for the three jobs above (his code is already on
-`main` and covered by S2.2/S4.1), with Dhia adapting `executor.py` and `report.py` to the
+`main` and partially covers the unchecked S2.2/S4.1 work), with Dhia adapting `executor.py` and `report.py` to the
 chosen interfaces.
 
 ## 3. Parts with no equivalent on `main`
@@ -34,7 +34,7 @@ chosen interfaces.
 | Submission gate on assessment and preflight evidence | `tests/test_plan_gates.py`, `tests/test_mcp_gates.py` | S2.3, S2.5 (failed readiness blocks) |
 | Per-host persisted state | `state` changes in the last commit `30b2433` | S4.2 |
 | Locked dependencies | `uv.lock` | reproducible setup |
-| Teacher-contract FastAPI agent | `agent/`, `requirements-agent.txt`, `docs/AGENT_DELIVERY.md` | later platform integration |
+| Teacher-contract FastAPI agent | `agent/`, `requirements-agent.txt`, `docs/AGENT_DELIVERY.md` | superseded by the root-level `main.py`, `agent.manifest.json` and `Dockerfile` on `main`; compare against Dhia's copy and retire the duplicate instead of merging both |
 | Docs | `vulnerable-fixture.md`, `SPRINT_EVIDENCE.md` | overlaps [fixture-setup.md](fixture-setup.md); reconcile |
 
 ## 4. Suggested PR order
@@ -45,7 +45,7 @@ chosen interfaces.
    ([plan-generation.md](plan-generation.md)) settled, otherwise clean hosts are refused.
 4. Per-host persisted state, once the rollout implementation is chosen.
 5. `uv.lock` (independent, any time).
-6. `agent/` FastAPI agent, only if the platform-integration contract needs it now.
+6. No separate `agent/` import: the root-level noyau service already implements the contract; reconcile and retire Dhia's copy if it duplicates it.
 
 Each PR should keep the existing rule from `AGENTS.md`: record mocked and live results
 separately, and keep deployment blocked until the live sprint gates pass together.

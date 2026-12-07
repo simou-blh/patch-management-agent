@@ -120,7 +120,9 @@ def activate(
     x_tenant_id: str | None = Header(None, alias="X-Tenant-Id"),
 ):
     tenant_id = require_tenant(x_tenant_id)
-    api_key = authorization.replace("Bearer ", "") if authorization else None
+    api_key = None
+    if authorization and authorization.lower().startswith("bearer "):
+        api_key = authorization[7:]
     config = body.get("config", {}) or {}
     with db() as c:
         c.execute(
@@ -146,7 +148,7 @@ def tenant_status(
     tenant_id: str,
     x_tenant_id: str | None = Header(None, alias="X-Tenant-Id"),
 ):
-    if x_tenant_id and x_tenant_id != tenant_id:
+    if require_tenant(x_tenant_id) != tenant_id:
         raise StarletteHTTPException(403, "Tenant non autorise")
     with db() as c:
         row = c.execute(
@@ -198,17 +200,22 @@ async def send_alert(tenant_id: str, event_type: str, severity: str, data: dict)
         ).fetchone()
         if not row:
             return
+        api_key = row["api_key"]
         c.execute(
             "INSERT INTO events(tenant_id, ts, event_type, severity, data_json)"
             " VALUES (?, ?, ?, ?, ?)",
             (tenant_id, time.time(), event_type, severity, json.dumps(data)),
         )
+    if not api_key:
+        # The event is kept locally; there is no key to authenticate a callback yet.
+        log.warning("Alerte stockee mais non envoyee au noyau (tenant=%s): aucune cle API", tenant_id)
+        return
     try:
         async with httpx.AsyncClient(timeout=5) as client:
             await client.post(
                 f"{NOYAU_URL}/webhooks/agent-events",
                 headers={
-                    "Authorization": f"Bearer {row['api_key']}",
+                    "Authorization": f"Bearer {api_key}",
                     "X-Tenant-Id": tenant_id,
                 },
                 json={"event_type": event_type, "severity": severity, "data": data},

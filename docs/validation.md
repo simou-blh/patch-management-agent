@@ -385,3 +385,30 @@ development machine (WSL2 Ubuntu, not a lab host). No `plan.md` checkpoint is ti
   with a fake executor, and it does not persist reports or handle timeouts.
 - S2.2, S3.4, S4.1 and S1.4d stay unchecked: they need a recorded lab run (and, for S1.4d,
   the lab reset section). S1.2b still needs Abderaouf's and Meftah's confirmation.
+
+## Update 2026-12-07 (noyau integration contract)
+
+Verified the AGENT_INTEGRATION_CONTRACT v1.0 service (`main.py`, `agent.manifest.json`,
+`Dockerfile`) consolidated from #39, together with the documentation refresh from #35 and
+#38. All results below are local (Windows); none is live lab evidence.
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Full suite | `python -m pytest -q` | **595 passed, 400 skipped** (55 s) | `VERIFIED-LOCAL` |
+| Agent contract tests | `python -m pytest tests/test_agent_contract.py -q` | **8 passed** | `VERIFIED-LOCAL` |
+| JSON/YAML artifact checks | `python scripts/check_artifacts.py` | "All JSON/YAML artifacts passed." | `VERIFIED-LOCAL` |
+| Sprint progress bars | `python scripts/update_progress.py --check` | "README sprint bars are current." | `VERIFIED-LOCAL` |
+| Whitespace errors | `git diff --check` | clean | `VERIFIED-LOCAL` |
+
+The service enforces the `{status, data, error}` envelope on success and on every error,
+requires `X-Tenant-Id` on status/deactivate (missing header is a 400, a mismatch a 403),
+stores the tenant key from a Bearer header, and skips the noyau webhook when no key is
+stored while still recording the event locally. Contract tests cover the envelope, tenant
+isolation, purge, status auth and both alert paths. The runtime dependencies in
+`requirements.txt` are pinned to the versions CI installs.
+
+Not verified: the Docker image build and runtime smoke test (the local Docker engine was
+not running), and nothing ran on the lab. `agent.manifest.json` keeps the placeholder
+`team_name` and the container `base_url`; set both when the service is cloned into the
+platform repository. The 400 skips are the Linux-only `dpkg --compare-versions`
+cross-checks. No `plan.md` checkpoint is ticked and deployment remains blocked.

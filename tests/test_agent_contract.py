@@ -43,10 +43,10 @@ def test_health_and_config_schema(client):
 
 def test_activate_status_deactivate(client):
     assert assert_envelope(client.post("/tenant/activate", json={"config": {}}, headers=H_A))["data"]["activated"]
-    assert assert_envelope(client.get("/tenant/tenant-a/status"))["data"]["state"] == "running"
+    assert assert_envelope(client.get("/tenant/tenant-a/status", headers=H_A))["data"]["state"] == "running"
     body = assert_envelope(client.post("/tenant/deactivate", headers=H_A))
     assert body["data"] == {"deactivated": True, "data_purged": True}
-    r = client.get("/tenant/tenant-a/status")
+    r = client.get("/tenant/tenant-a/status", headers=H_A)
     assert r.status_code == 404 and assert_envelope(r)["status"] == "error"
 
 
@@ -65,5 +65,50 @@ def test_tenant_isolation_and_purge(client):
     assert r.status_code == 403 and assert_envelope(r)["status"] == "error"
     # desactiver A ne touche pas B
     client.post("/tenant/deactivate", headers=H_A)
-    assert client.get("/tenant/tenant-b/status").status_code == 200
-    assert client.get("/tenant/tenant-a/status").status_code == 404
+    assert client.get("/tenant/tenant-b/status", headers=H_B).status_code == 200
+    assert client.get("/tenant/tenant-a/status", headers=H_A).status_code == 404
+
+
+def test_status_requires_tenant_header(client):
+    client.post("/tenant/activate", json={"config": {}}, headers=H_A)
+    r = client.get("/tenant/tenant-a/status")
+    assert r.status_code == 400 and assert_envelope(r)["status"] == "error"
+
+
+class FakeNoyauClient:
+    def __init__(self, *args, **kwargs):
+        self.calls = []
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def post(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+
+
+def test_alert_without_api_key_is_stored_but_not_sent(client, monkeypatch):
+    import asyncio
+    import main
+
+    fake = FakeNoyauClient()
+    monkeypatch.setattr(main.httpx, "AsyncClient", lambda *a, **k: fake)
+    client.post("/tenant/activate", json={"config": {}}, headers={"X-Tenant-Id": "tenant-a"})
+    asyncio.run(main.send_alert("tenant-a", "scan", "info", {"packages": 3}))
+    assert fake.calls == []
+
+
+def test_alert_posts_to_noyau_with_the_stored_key(client, monkeypatch):
+    import asyncio
+    import main
+
+    fake = FakeNoyauClient()
+    monkeypatch.setattr(main.httpx, "AsyncClient", lambda *a, **k: fake)
+    client.post("/tenant/activate", json={"config": {}}, headers=H_A)
+    asyncio.run(main.send_alert("tenant-a", "scan", "high", {"packages": 3}))
+    assert len(fake.calls) == 1
+    (url,), kwargs = fake.calls[0]
+    assert url == f"{main.NOYAU_URL}/webhooks/agent-events"
+    assert kwargs["headers"] == {"Authorization": "Bearer key-a", "X-Tenant-Id": "tenant-a"}
