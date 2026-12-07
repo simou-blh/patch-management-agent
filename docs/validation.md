@@ -362,6 +362,91 @@ Not yet done: stale advisory-cache freshness and unavailable-fixed-version match
 live canary/recovery scenarios for this branch (S3.5). No checkpoint other than S1.5b is
 ticked.
 
+## Update 2026-11-27 (full-project branch)
+
+Branch `dhya/full-project` adds the missing deterministic pipeline between the existing
+contracts. Everything below is **synthetic/contract testing**; no live Semaphore task,
+VM mutation or real advisory feed is included, and deployment remains blocked.
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Full suite | `./.venv/bin/python -m pytest -q` | **504 passed, 400 skipped** | `VERIFIED-LOCAL` |
+| JSON/YAML artifact checks | `python scripts/check_artifacts.py` | “All JSON/YAML artifacts passed.” | `VERIFIED-LOCAL` |
+| Sprint progress bars | `python scripts/update_progress.py --check` | current | `VERIFIED-LOCAL` |
+| Whitespace errors | `git diff --check` | clean | `VERIFIED-LOCAL` |
+| CLI smoke test | `scripts/build_assessment.py` + `scripts/build_plan.py` | assessment written, plan hash printed, one patch decision | `VERIFIED-LOCAL` |
+
+Added:
+
+- `patch_agent/assessment_builder.py` — Debian source-version matching from evidence +
+  advisory cache, producing validated `affected`/`fixed`/`uncertain`/
+  `no_known_advisory` results and `patch`/`defer` decisions with exact versions
+  (`tests/test_assessment_builder.py`, 11 tests).
+- `patch_agent/planner.py` — assessment + evidence to a schema-valid plan, kernel patches
+  converted to defers, evidence digest checked (`tests/test_planner.py`, 6 tests).
+- `patch_agent/report.py` and an extended `schemas/report.schema.json` — terminal
+  `blocked`/`succeeded`/`failed`/`partial`/`aborted` reports with job and recovery
+  records (`tests/test_report.py`, 8 tests). The existing blocked report stays valid.
+- `patch_agent/executor.py` — approval-bound facade with fixed logical-template mapping,
+  duplicate-run blocking, revalidation before each stage, durable task/log records and
+  per-host pending/running/succeeded/failed/skipped states that survive a reopened store
+  (`tests/test_executor.py`, 10 tests). The transport is injected; no live Semaphore
+  adapter is committed.
+- `patch_agent/coordinator.py` — canary then sequential fleet, stop on first failure,
+  recovery only on the affected host, fleet disabled by default
+  (`tests/test_coordinator.py`, 7 tests).
+- Approval gates: `validate_plan` and `submit_plan` consume operator-owned
+  `assessment.json`/`preflight.json`; `PATCH_AGENT_REQUIRE_GATES=1` makes them mandatory.
+  Assessment/evidence digest binding, exact proposed versions, preflight readiness and
+  freshness are checked (`tests/test_plan_gates.py` 8 tests, `tests/test_mcp_gates.py`
+  3 tests).
+- `scripts/build_assessment.py`, `scripts/build_plan.py`, `README-FULL.md` and
+  `docs/vulnerable-fixture.md`.
+
+Not yet done: a live Semaphore transport adapter, a live runner for the coordinator, a
+real advisory feed, a real assessment of lab evidence, and live canary/recovery through
+the facade. Those remain Sprint 2/3/4 live gates; no synthetic result is presented as
+live evidence.
+
+## Update 2026-11-27 (teacher-platform agent contract)
+
+The teacher Noyau contract is implemented as an independent FastAPI service under
+`agent/`, with `agent.manifest.json`, `Dockerfile` and `requirements-agent.txt`. This is
+local/contract testing; no Noyau instance, VM or Semaphore task is started here.
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Full suite | `./.venv/bin/python -m pytest -q` | **522 passed, 400 skipped** | `VERIFIED-LOCAL` |
+| Agent contract tests | `./.venv/bin/python -m pytest tests/agent -q` | **15 passed** | `VERIFIED-LOCAL` |
+| Manifest schema | `tests/agent/test_submission.py` | valid manifest + flattened submission payload | `VERIFIED-LOCAL` |
+| Docker image | `docker build -t patch-management-agent:test .` | build success; in-container `/health` returned the standard envelope | `VERIFIED-LOCAL` |
+| Host port mapping | `curl` to the mapped port | blocked by the local Docker networking; the container health probe and in-container call passed | `NOT-VERIFIED` |
+| JSON/YAML artifacts | `python scripts/check_artifacts.py` | pass | `VERIFIED-LOCAL` |
+
+Implemented:
+
+- `GET /health`, `POST /tenant/activate`, `POST /tenant/deactivate`,
+  `GET /tenant/{tenant_id}/status`, `GET /config-schema`, and a safe
+  `POST /exchange/notify` no-op.
+- Standard `{status, data, error}` envelope on success and on HTTP/validation errors.
+- Per-tenant hashed directories with evidence, advisories, assessment, preflight, plans
+  and reports; deactivation removes the tenant directory and row.
+- Tenant authentication from `X-Tenant-Id` + Bearer key; wrong tenant → 404, wrong key →
+  403.
+- Noyau webhook events: `patch_affected`, `patch_plan_ready`, `patch_preflight_blocked`,
+  with severity mapping and failure tolerance.
+- Business endpoints: evidence, advisories, assess, plans, preflight, status, and
+  operator-only runs (disabled by default; 503 without a live runner).
+- `scripts/submit_agent.py` maps the nested manifest to the Noyau’s flattened
+  `AgentManifestSubmission`; `scripts/agent_smoke.py` checks the five mandatory routes.
+
+Not yet done: a real Noyau integration run (certification/subscription), a live runner
+adapter, and live lab evidence. The teacher reference kernel lives outside Git in
+`Seba/`, which is ignored and never committed.
+
+The core CI install already includes FastAPI/httpx/uvicorn (added with #39), so
+`tests/agent/` runs there as well. The agent suite is verified locally with
+`requirements-agent.txt` and by the Docker `/health` check.
 ## Update 2026-12-05 (Baha's Sprint 2 code: verification record)
 
 Offline code merged since the 2026-11-27 records. Every result below is a local run on a
@@ -390,7 +475,10 @@ development machine (WSL2 Ubuntu, not a lab host). No `plan.md` checkpoint is ti
 
 Verified the AGENT_INTEGRATION_CONTRACT v1.0 service (`main.py`, `agent.manifest.json`,
 `Dockerfile`) consolidated from #39, together with the documentation refresh from #35 and
-#38. All results below are local (Windows); none is live lab evidence.
+#38. All results below are local (Windows); none is live lab evidence. The root-level
+scaffold recorded here is superseded later on the same day by the full `agent/` service
+from `dhya/full-project` (see the 2026-11-27 teacher-platform entry above and the
+integration entry below).
 
 | Check | Command | Result | Tag |
 |---|---|---|---|
@@ -408,7 +496,7 @@ isolation, purge, status auth and both alert paths. The runtime dependencies in
 `requirements.txt` are pinned to the versions CI installs.
 
 Not verified: the Docker image build and runtime smoke test (the local Docker engine was
-not running), and nothing ran on the lab. `agent.manifest.json` keeps the placeholder
-`team_name` and the container `base_url`; set both when the service is cloned into the
-platform repository. The 400 skips are the Linux-only `dpkg --compare-versions`
+not running), and nothing ran on the lab. The scaffold's `agent.manifest.json` keeps the
+placeholder `team_name`; the `agent/` service replaces it with `Equipe Patch Management`.
+Set the container `base_url` when the service is cloned into the platform repository. The 400 skips are the Linux-only `dpkg --compare-versions`
 cross-checks. No `plan.md` checkpoint is ticked and deployment remains blocked.

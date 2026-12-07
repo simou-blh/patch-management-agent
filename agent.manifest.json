@@ -2,22 +2,22 @@
   "slug": "patch-management-agent",
   "name": "Patch Management Agent",
   "version": "1.0.0",
-  "description": "Agent IA de gestion des correctifs : verifie et deploie les mises a jour de securite sur un parc informatique, avec approbation humaine, canary et rollback.",
+  "description": "Assesses Debian security updates, builds evidence-backed patch plans and reports tenant-scoped alerts to the Noyau.",
   "filiere": "cybersecurite",
   "category": "patch_management",
   "developer": {
-    "name": "BOULOUH Ahmed Ouassim",
-    "email": "a_boulouh@estin.dz"
+    "name": "Dhia Eddine Laghrour",
+    "email": "m_laghrour@estin.dz"
   },
-  "team_name": "IDK",
+  "team_name": "Equipe Patch Management",
   "pricing_model": "flat_monthly",
   "price": 0,
   "resource_requirements": {
-    "cpu": "0.5",
+    "cpu": "1.0",
     "memory_mb": 512
   },
   "endpoints": {
-    "base_url": "http://patch-management-agent:8080",
+    "base_url": "http://localhost:9000",
     "health": "/health",
     "activate": "/tenant/activate",
     "deactivate": "/tenant/deactivate",

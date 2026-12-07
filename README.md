@@ -6,10 +6,10 @@ AI-assisted patch management for Debian fleets: inventory, security update prior
 **Sprint progress**
 
 ```text
-Sprint 1  Lab & trusted evidence  [███████████░░░░░░░░░]  55%  1/5 full checkpoints
-Sprint 2  Assessment & readiness  [░░░░░░░░░░░░░░░░░░░░]   0%  0/5 full checkpoints
-Sprint 3  Canary & recovery       [░░░░░░░░░░░░░░░░░░░░]   0%  0/5 full checkpoints
-Sprint 4  Fleet & delivery        [░░░░░░░░░░░░░░░░░░░░]   0%  0/5 full checkpoints
+Sprint 1  Lab & trusted evidence  [████████████░░░░░░░░]  60%  2/5 full checkpoints
+Sprint 2  Assessment & readiness  [███████████████░░░░░]  75%  3/5 full checkpoints
+Sprint 3  Canary & recovery       [████████████████░░░░]  80%  4/5 full checkpoints
+Sprint 4  Fleet & delivery        [████████░░░░░░░░░░░░]  40%  2/5 full checkpoints
 ```
 
 Verified checkpoints and substeps · [Criteria and evidence](plan.md#5-sprint-progress).
@@ -21,6 +21,6 @@ For any addition, fix, or modification, create your own branch and open a PR to 
 
 For more details, check the [details file](detailes.md).
 
-[Setup](SETUP.md) · [Team plan](plan.md)
+[Setup](SETUP.md) · [Full configuration guide](README-FULL.md) · [Agent delivery](docs/AGENT_DELIVERY.md) · [Team plan](plan.md)
 
 ![Project architecture](architecture-black.svg)
