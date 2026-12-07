@@ -28,7 +28,7 @@ jobs:
       - name: Install pinned dependencies
         run: |
           python -m pip install --disable-pip-version-check --no-input \
-            "mcp==2.3.0" "jsonschema==4.26.0" "fastapi==0.165.2" "httpx==0.29.0" \
+            "mcp==2.3.0" "jsonschema==4.26.0" "fastapi==0.165.2" "httpx==0.29.0" "uvicorn==0.54.0" \
             "pytest==9.1.1" "PyYAML==6.0.3"
       - name: Record resolved dependency versions
         run: python -m pip freeze
