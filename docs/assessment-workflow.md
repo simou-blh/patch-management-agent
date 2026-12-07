@@ -13,7 +13,7 @@ Sources: [interfaces.md](interfaces.md), [evidence-contract.md](evidence-contrac
 |---|---|---|---|
 | 1 | Inspect the hosts with the fixed read-only `playbooks/inspect.yml` | Operator | Emits contract v1. A read-only run on vm-01, vm-02 and vm-03 from WSL was verified outside Semaphore; the Semaphore-run export is pending. |
 | 2 | Import the export with `python -m patch_agent.collector` | Operator | Implemented (PR #11). |
-| 3 | Assess advisories against the evidence | Baha | Not implemented. Contracts are merged (PR #7); matching is S2.2. |
+| 3 | Assess advisories against the evidence | Baha | Offline matching engine, plan generator and advisory-cache converter are merged. They are tested with synthetic and public tracker data, are not connected to `submit_plan` or MCP, and have not assessed real lab evidence. Matching is S2.2, still unchecked. |
 | 4 | Submit a plan with `submit_plan` | Model, through the approval MCP | Implemented. |
 | 5 | Review and decide with `python -m patch_agent.operator` | Human operator | Implemented. |
 | 6 | Request deployment with `request_deployment` | Model | Always returns a blocked report; no job starts. |
@@ -117,7 +117,7 @@ candidate-source problem (fixed versions are source versions and the decision ca
 2. Plan targets must equal the evidence targets, but an assessment only lists hosts that have results.
 3. `packages` needs at least one item, so a fleet with nothing to patch has no valid plan.
 4. Nothing links a submitted plan back to an assessment.
-5. Candidate source: evidence candidates carry `source: null`, so `proposed_source_version` cannot come from evidence. Does the producer fill it, or does the assessor derive it?
+5. Candidate source: resolved. The producer fills it from `apt-cache show` (PR #36); a candidate whose source is unknown stays `null` and the assessor defers with "candidate source unknown". The assessor never derives it.
 6. `release`: evidence has no release field. Who checks that the hosts run the release of the advisory cache?
 7. `canary`: is it checked against `targets` and against the operator-configured canary?
 8. Which MCP server exposes assessment, given that only two facade servers are allowed?

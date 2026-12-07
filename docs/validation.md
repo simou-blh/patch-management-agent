@@ -361,3 +361,54 @@ Not yet done: stale advisory-cache freshness and unavailable-fixed-version match
 (S2.2, Baha); the assessment-to-plan MCP integration (S2.5c); a real assessment (S2.5d);
 live canary/recovery scenarios for this branch (S3.5). No checkpoint other than S1.5b is
 ticked.
+
+## Update 2026-12-05 (Baha's Sprint 2 code: verification record)
+
+Offline code merged since the 2026-11-27 records. Every result below is a local run on a
+development machine (WSL2 Ubuntu, not a lab host). No `plan.md` checkpoint is ticked.
+
+| Item | PR | Tests and checks |
+|---|---|---|
+| Advisory matching engine | #28 | 31 tests in `tests/test_matching.py`; 858 passed in the local suite at the time |
+| Plan generator | #30 | 17 tests in `tests/test_plan_generator.py`, checked against the real plan schema |
+| Canary-first rollout coordinator | #31 | 29 tests in `tests/test_rollout.py` with a fake executor and the real stage schemas |
+| Fixture section 1 (public Debian data) | #32 | Docs only; versions and URLs checked against the Debian tracker and archives on 2026-11-30 |
+| Candidate source from `apt-cache show` | #36 | 29 tests in `tests/test_inspect_sources.py`; 958 passed in the local suite. Real `apt-cache` output on the development machine: 627 packages, 1009 candidates, 1008 with a source |
+| Advisory-cache converter | #37 | 29 tests in `tests/test_advisory_cache.py`; 987 passed in the local suite. Real tracker file (93 MB, saved 2026-11-29): 3842 source packages and 74424 advisories (resolved 62259, open 12035, undetermined 130); 0 adjusted, 0 skipped |
+
+### Not verified
+
+- No lab host has run the changed `inspect_packages.py`; candidate sources are untested in a
+  Semaphore inspection job.
+- No real assessment of lab evidence exists (S2.5d). The plan generator and the coordinator
+  are not connected to `submit_plan`, MCP or Semaphore; the coordinator was only exercised
+  with a fake executor, and it does not persist reports or handle timeouts.
+- S2.2, S3.4, S4.1 and S1.4d stay unchecked: they need a recorded lab run (and, for S1.4d,
+  the lab reset section). S1.2b still needs Abderaouf's and Meftah's confirmation.
+
+## Update 2026-12-07 (noyau integration contract)
+
+Verified the AGENT_INTEGRATION_CONTRACT v1.0 service (`main.py`, `agent.manifest.json`,
+`Dockerfile`) consolidated from #39, together with the documentation refresh from #35 and
+#38. All results below are local (Windows); none is live lab evidence.
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Full suite | `python -m pytest -q` | **595 passed, 400 skipped** (55 s) | `VERIFIED-LOCAL` |
+| Agent contract tests | `python -m pytest tests/test_agent_contract.py -q` | **8 passed** | `VERIFIED-LOCAL` |
+| JSON/YAML artifact checks | `python scripts/check_artifacts.py` | "All JSON/YAML artifacts passed." | `VERIFIED-LOCAL` |
+| Sprint progress bars | `python scripts/update_progress.py --check` | "README sprint bars are current." | `VERIFIED-LOCAL` |
+| Whitespace errors | `git diff --check` | clean | `VERIFIED-LOCAL` |
+
+The service enforces the `{status, data, error}` envelope on success and on every error,
+requires `X-Tenant-Id` on status/deactivate (missing header is a 400, a mismatch a 403),
+stores the tenant key from a Bearer header, and skips the noyau webhook when no key is
+stored while still recording the event locally. Contract tests cover the envelope, tenant
+isolation, purge, status auth and both alert paths. The runtime dependencies in
+`requirements.txt` are pinned to the versions CI installs.
+
+Not verified: the Docker image build and runtime smoke test (the local Docker engine was
+not running), and nothing ran on the lab. `agent.manifest.json` keeps the placeholder
+`team_name` and the container `base_url`; set both when the service is cloned into the
+platform repository. The 400 skips are the Linux-only `dpkg --compare-versions`
+cross-checks. No `plan.md` checkpoint is ticked and deployment remains blocked.

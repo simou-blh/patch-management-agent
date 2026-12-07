@@ -1,0 +1,30 @@
+{
+  "slug": "patch-management-agent",
+  "name": "Patch Management Agent",
+  "version": "1.0.0",
+  "description": "Agent IA de gestion des correctifs : verifie et deploie les mises a jour de securite sur un parc informatique, avec approbation humaine, canary et rollback.",
+  "filiere": "cybersecurite",
+  "category": "patch_management",
+  "developer": {
+    "name": "BOULOUH Ahmed Ouassim",
+    "email": "a_boulouh@estin.dz"
+  },
+  "team_name": "IDK",
+  "pricing_model": "flat_monthly",
+  "price": 0,
+  "resource_requirements": {
+    "cpu": "0.5",
+    "memory_mb": 512
+  },
+  "endpoints": {
+    "base_url": "http://patch-management-agent:8080",
+    "health": "/health",
+    "activate": "/tenant/activate",
+    "deactivate": "/tenant/deactivate",
+    "status": "/tenant/{tenant_id}/status",
+    "config_schema": "/config-schema",
+    "exchange_notify": "/exchange/notify"
+  },
+  "produces": [],
+  "consumes": []
+}
