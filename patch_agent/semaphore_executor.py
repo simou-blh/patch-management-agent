@@ -131,6 +131,8 @@ class SemaphoreExecutor:
         self.poll_deadline = 900.0
         self._patch_entries: dict[str, list] = {}
         self._preflight_results: dict[str, dict] = {}
+        self.stage_jobs: list[dict] = []
+        self._plan_state = None
 
     # ---- internal machinery -------------------------------------------------
 
@@ -142,13 +144,13 @@ class SemaphoreExecutor:
         if plan_hash(state["plan"]) != state["plan_hash"] or state["plan_hash"] != self.expected_hash:
             raise ValueError("approval gate refused: plan changed; renewed review required")
 
-    def _task(self, stage: str, template_name: str, limit: str, env: dict) -> dict:
+    def _task(self, stage: str, template_name: str, host: str, limit: str, env: dict) -> dict:
         template_id = self.templates[template_name]
         body = {"template_id": template_id, "limit": limit}
         if env:
             body["environment"] = json.dumps(env)
         task = self.http.post(f"/api/project/{self.project_id}/tasks", body)
-        task_id = task["id"]
+        task_id = str(task["id"])
         deadline = time.monotonic() + self.poll_deadline
         state = None
         while True:
@@ -166,6 +168,13 @@ class SemaphoreExecutor:
             # envelope from a failed task would hide the failure.
             envelope.setdefault("error", {
                 "code": f"{stage}_task_failed", "message": f"task ended in state {state.get('status')}"})
+        self.stage_jobs.append({
+            "host": host, "stage": stage, "template": template_name,
+            "task_id": task_id,
+            "status": {"success": "succeeded", "error": "failed"}.get(state.get("status"), "unknown"),
+            "started_at": state.get("start"), "finished_at": state.get("end"),
+            "log_ref": f"/api/project/{self.project_id}/tasks/{task_id}/output",
+        })
         return envelope
 
     def _evidence_candidates(self, host: str, entries: list) -> dict:
@@ -180,8 +189,38 @@ class SemaphoreExecutor:
 
     # ---- the rollout interface ---------------------------------------------
 
+    def _plan(self) -> dict:
+        """The stored approved plan (the rollout already hash-gated it)."""
+        if self._plan_state is None:
+            self._plan_state = self.store.status(self.run_id)
+        return self._plan_state["plan"]
+
+    def _architecture(self, host: str, name: str) -> str:
+        """Derive the package architecture from the evidence package id."""
+        packages = self.evidence["hosts"][host]["packages"]
+        key = next((k for k in packages if k == name or k.startswith(name + ":")), None)
+        return key.partition(":")[2] if key and ":" in key else "amd64"
+
+    def _module_expectations(self, host: str, packages: list) -> list:
+        """Plan entries in the shape the preflight/patch modules normalise."""
+        return [
+            {
+                "name": entry["name"],
+                "action": entry.get("action", "patch"),
+                "architecture": self._architecture(host, entry["name"]),
+                "expected_installed": entry["current_version"],
+                "target_version": entry["proposed_version"],
+            }
+            for entry in packages
+        ]
+
     def preflight(self, host: str) -> dict:
-        result = self._task("preflight", "preflight", host, self.preflight_env)
+        env = dict(self.preflight_env)
+        entries = [p for p in self._plan()["packages"]
+                   if p["host"] == host and p["action"] == "patch"]
+        env.setdefault("preflight_expectations", self._module_expectations(host, entries))
+        self._patch_entries[host] = entries
+        result = self._task("preflight", "preflight", host, host, env)
         self._preflight_results[host] = result
         return result
 
@@ -189,22 +228,21 @@ class SemaphoreExecutor:
         self._gate()
         self._patch_entries[host] = packages
         env = {
-            "patch_expectations": [
-                {"name": p["name"], "current_version": p["current_version"],
-                 "proposed_version": p["proposed_version"]} for p in packages],
+            "patch_expectations": self._module_expectations(host, packages),
             "patch_candidates": self._evidence_candidates(host, packages),
             "patch_canary": "true" if canary else "false",
             "deployment_unblocked": "true",
         }
-        return self._task("patch", "patch", host, env)
+        return self._task("patch", "patch", host, host, env)
 
     def verify(self, host: str, packages: list) -> dict:
         env = {
             "verify_expectations": [
-                {"name": p["name"], "proposed_version": p["proposed_version"]} for p in packages],
+                {"name": p["name"], "architecture": self._architecture(host, p["name"]),
+                 "expected_version": p["proposed_version"]} for p in packages],
             "deployment_unblocked": "true",
         }
-        return self._task("verify", "verify", host, env)
+        return self._task("verify", "verify", host, host, env)
 
     def recover(self, host: str) -> dict:
         self._gate()
@@ -212,7 +250,8 @@ class SemaphoreExecutor:
         env.setdefault("deployment_unblocked", "true")
         entries = self._patch_entries.get(host, [])
         env.setdefault("recover_previous_packages", [
-            {"name": p["name"], "version": p["current_version"]} for p in entries])
+            {"name": p["name"], "previous_version": p["current_version"],
+             "architecture": self._architecture(host, p["name"])} for p in entries])
         preflight = self._preflight_results.get(host, {})
         backup = preflight.get("hosts", {}).get(host, {}).get("backup", {})
         files = backup.get("files", []) if isinstance(backup, dict) else []
@@ -220,17 +259,86 @@ class SemaphoreExecutor:
             paths = [f["path"] for f in files if isinstance(f, dict) and f.get("path")]
             if paths:
                 env["recover_config_paths"] = paths
-        return self._task("recover", "recover", host, env)
+        return self._task("recover", "recover", host, host, env)
 
 
-def build_report(state: dict, expected_hash: str, report: dict) -> dict:
-    """Enrich the coordinator's rollout report for the v2 report schema."""
-    enriched = dict(report)
-    enriched["timestamp"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    enriched["approval"] = state["decision"]
-    enriched.setdefault("jobs", [])
-    enriched.setdefault("recovery", [])
-    enriched["expected_hash"] = expected_hash
+def build_report(state: dict, expected_hash: str, rollout: dict, executor=None) -> dict:
+    """Shape the coordinator's rollout report into the team's report schema.
+
+    Final-status vocabulary: completed→succeeded; stopped→partial when some
+    hosts succeeded, aborted when the stop happened at a preflight block (no
+    mutation), failed otherwise. ``jobs`` carries durable evidence for every
+    executed stage (task id, timestamps, log ref) plus explicit ``skipped``
+    entries for stages that never ran; ``recovery`` and ``observed_versions``
+    are derived from the stage envelopes. The rollout's ``hosts/skipped/
+    stopped_at`` detail is intentionally not a schema field — it survives in
+    the job records.
+    """
+    hosts = rollout.get("hosts", [])
+    succeeded = sum(1 for record in hosts if record.get("outcome") == "succeeded")
+    final = rollout.get("final_status")
+    if final == "completed":
+        status = "succeeded"
+    elif final == "stopped":
+        stopped_outcome = next((h.get("outcome") for h in reversed(hosts)
+                                if h.get("host") == rollout.get("stopped_at")), None)
+        if succeeded > 0:
+            status = "partial"
+        elif stopped_outcome == "blocked":
+            status = "aborted"
+        else:
+            status = "failed"
+    else:
+        status = "aborted"
+    reason = rollout.get("reason") or ("rollout completed on every host"
+                                       if final == "completed" else "rollout stopped")
+
+    executed = {(job["host"], job["stage"]): job
+                for job in (executor.stage_jobs if executor is not None else [])}
+    jobs = []
+    for host in state["plan"]["targets"]:
+        results = next((h.get("results", {}) for h in hosts if h.get("host") == host), {})
+        for stage in ("preflight", "patch", "verify", "recover"):
+            job = executed.get((host, stage))
+            if job is not None:
+                jobs.append(job)
+            else:
+                jobs.append({"host": host, "stage": stage, "template": stage,
+                             "task_id": None, "status": "skipped",
+                             "started_at": None, "finished_at": None, "log_ref": None})
+
+    recoveries, observed = [], {}
+    for record in hosts:
+        results = record.get("results", {})
+        if "recover" in results:
+            r = results["recover"]
+            restoration = r.get("restoration", {})
+            failed = (r.get("error") is not None
+                      or r.get("repair", {}).get("result") == "failed"
+                      or any(p.get("result") == "failed" for p in restoration.get("previous_packages", []))
+                      or any(c.get("result") == "failed" for c in restoration.get("config_backups", [])))
+            manual = bool(r.get("manual_intervention"))
+            recoveries.append({
+                "host": r["target"],
+                "status": "manual_intervention" if manual else "failed" if failed else "succeeded",
+                "detail": (r.get("error") or {}).get("message", "recovery executed"),
+                "manual_intervention": manual,
+            })
+        for name, entry in results.get("verify", {}).get("packages", {}).items():
+            observed[name] = entry.get("observed_version", "")
+
+    enriched = {
+        "run_id": rollout.get("run_id", state["plan"]["run_id"]),
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "plan_hash": rollout.get("plan_hash", state["plan_hash"]),
+        "expected_hash": expected_hash,
+        "approval": state["decision"],
+        "final_status": status,
+        "reason": reason,
+        "jobs": jobs,
+        "recovery": recoveries,
+        "observed_versions": observed,
+    }
     return enriched
 
 
@@ -273,7 +381,7 @@ def main(argv=None) -> int:
         rollout = run_rollout(state, executor, expected_hash=args.expected_hash)
     except Exception as exc:  # refused rollouts still produce a report
         parser.exit(1, f"Rollout refused: {exc}\n")
-    report = build_report(state, args.expected_hash, rollout)
+    report = build_report(state, args.expected_hash, rollout, executor)
     payload = json.dumps(report, ensure_ascii=True, indent=2) + "\n"
     print(payload)
     out = data_directory() / f"rollout-{args.run_id}.json"

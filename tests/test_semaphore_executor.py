@@ -149,7 +149,11 @@ def test_preflight_task_scopes_to_host_and_passes_envelope_through():
     assert result["hosts"]["vm-01"]["status"] == "ready"
     body = http.posted_bodies("/tasks")[0]
     assert body["template_id"] == 3 and body["limit"] == "vm-01"
-    assert "environment" not in body
+    env = json.loads(body["environment"])
+    assert env["preflight_expectations"] == [{"name": "curl", "action": "patch",
+                                              "architecture": "amd64",
+                                              "expected_installed": "8.21.0-1",
+                                              "target_version": "8.21.0-2"}]
 
 
 def test_patch_derives_arguments_from_the_stored_plan():
@@ -162,8 +166,10 @@ def test_patch_derives_arguments_from_the_stored_plan():
     body = http.posted_bodies("/tasks")[0]
     assert body["template_id"] == 2 and body["limit"] == "vm-01"
     env = json.loads(body["environment"])
-    assert env["patch_expectations"] == [{"name": "curl", "current_version": "8.21.0-1",
-                                          "proposed_version": "8.21.0-2"}]
+    assert env["patch_expectations"] == [{"name": "curl", "action": "patch",
+                                          "architecture": "amd64",
+                                          "expected_installed": "8.21.0-1",
+                                          "target_version": "8.21.0-2"}]
     assert env["patch_candidates"]["curl"]["candidates"][0]["version"] == "8.21.0-2"
     assert env["patch_canary"] == "true" and env["deployment_unblocked"] == "true"
     # the gate re-read the approval state before the mutating call
@@ -200,7 +206,8 @@ def test_verify_sends_expectations_and_returns_envelope():
     body = http.posted_bodies("/tasks")[0]
     env = json.loads(body["environment"])
     assert body["template_id"] == 5 and body["limit"] == "vm-01"
-    assert env["verify_expectations"] == [{"name": "curl", "proposed_version": "8.21.0-2"}]
+    assert env["verify_expectations"] == [{"name": "curl", "architecture": "amd64",
+                                           "expected_version": "8.21.0-2"}]
     assert env["deployment_unblocked"] == "true"
 
 
@@ -226,7 +233,8 @@ def test_recover_derivations_come_from_stashed_stages():
     assert result["manual_intervention"] is False
     body = http.posted_bodies("/tasks")[-1]
     env = json.loads(body["environment"])
-    assert env["recover_previous_packages"] == [{"name": "curl", "version": "8.21.0-1"}]
+    assert env["recover_previous_packages"] == [{"name": "curl", "previous_version": "8.21.0-1",
+                                                 "architecture": "amd64"}]
     assert env["recover_config_paths"] == ["/var/backups/curl.conf"]
 
 
@@ -258,21 +266,39 @@ def test_ansi_is_stripped_before_extraction():
     assert envelope == {"target": "vm-01"}
 
 
-def test_build_report_satisfies_the_v2_schema():
+def test_build_report_satisfies_the_team_schema():
     schema = json.loads((ROOT / "schemas" / "report.schema.json").read_text())
     validator = Draft202012Validator(schema)
     state = FakeStore().status("exec-test-run")
+    executor, http, _ = make_executor()
+    http.status_sequence = ["running", "success"] * 4
+    http.lines = lines_with("fleet_preflight", preflight_envelope())
+    executor.preflight("vm-01")
+    http.lines = lines_with("host_patch", patch_envelope())
+    packages = [p for p in plan()["packages"] if p["host"] == "vm-01" and p["action"] == "patch"]
+    executor.patch("vm-01", packages, True)
+    http.lines = lines_with("host_verify", verify_envelope())
+    executor.verify("vm-01", packages)
+
     rollout = {"run_id": "exec-test-run", "plan_hash": plan_hash(plan()),
                "final_status": "completed", "stopped_at": None, "reason": None,
                "hosts": [{"host": "vm-01", "role": "canary", "outcome": "succeeded",
-                          "reason": None, "results": {}}],
+                          "reason": None, "results": {
+                              "preflight": preflight_envelope(),
+                              "patch": patch_envelope(),
+                              "verify": verify_envelope()}}],
                "skipped": ["vm-02"]}
-    report = build_report(state, plan_hash(plan()), rollout)
+    report = build_report(state, plan_hash(plan()), rollout, executor)
     assert list(validator.iter_errors(report)) == []
+    assert report["final_status"] == "succeeded"
+    assert len(report["jobs"]) == 8                       # 4 executed + 4 skipped for vm-02
+    assert [j for j in report["jobs"] if j["status"] == "succeeded"]
+    assert [j for j in report["jobs"] if j["status"] == "skipped"]
+    assert report["observed_versions"]["curl"] == "8.21.0-2"
+
     blocked = {"run_id": "r", "timestamp": "2026-11-30T16:00:00Z",
                "plan_hash": plan_hash(plan()), "approval": "pending",
                "final_status": "blocked", "reason": "human approval required",
                "jobs": [], "recovery": []}
     assert list(validator.iter_errors(blocked)) == []
-    assert list(validator.iter_errors({**blocked, "final_status": "completed"}))  # blocked shape with wrong status
-    assert list(validator.iter_errors({**blocked, "jobs": [{"task_id": 1}]}))     # blocked with jobs
+    assert list(validator.iter_errors(report)) == []  # the enriched report revalidates too

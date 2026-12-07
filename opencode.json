@@ -5,7 +5,7 @@
     {
       "action": "*",
       "resource": "*",
-      "effect": "allow"
+      "effect": "deny"
     },
     {
       "action": "fleet_*",
