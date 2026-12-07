@@ -74,12 +74,14 @@ impossible timestamps and duplicate candidate versions raise `ValueError`.
 
 The fixed inspection playbook now emits one v1 envelope as JSON in its task
 output. Each host is inspected by `playbooks/library/inspect_packages.py`, which
-runs only two read-only commands:
+runs only three read-only commands:
 
 - `dpkg-query -W` with a fixed field list, filtered to packages whose dpkg state
   is `installed`;
 - `apt-cache policy` for those package names, parsed for available versions and
-  repository origins.
+  repository origins;
+- `apt-cache show` for those package names, parsed for each available version's
+  `Source:` field.
 
 The playbook assembles `schema_version`, `collected_at`, `targets` and `hosts`.
 Unreachable or failed hosts become explicit `status: "error"` records; a failed
@@ -94,15 +96,22 @@ Current producer limitations, to resolve before assessment integration:
 - Origins are kept only for `http://`, `https://` and `file://` repositories
   that expose a `suite/component` pair. Flat repositories and other schemes are
   omitted rather than guessed.
-- Candidate `source` is `null`; installed binary-to-source mapping comes from
-  `dpkg-query`.
+- Candidate `source` comes from the `Source:` field of that exact version in
+  `apt-cache show` (matched by package, architecture and version). Without a `Source:`
+  field the source name and version equal the binary's; a field without a version means
+  the source version equals the binary version. A candidate with no matching stanza, an
+  unusable field, or a failed or timed-out `apt-cache show` keeps `source: null` (unknown),
+  never a guess. The installed binary-to-source mapping still comes from `dpkg-query`.
 - Candidate origins are filtered by the installed package architecture (`all`
   packages accept repository architectures).
 - Versions are recorded as strings; assessment must apply Debian ordering.
 - The producer has parser/contract tests and a contract-valid read-only run on
   vm-01/vm-02/vm-03 from WSL; a Semaphore-run inspection job is still pending.
-- Because candidate `source` is `null`, an assessment cannot take a candidate's
-  source version from evidence (open question in assessment-workflow.md section 5).
+- A candidate whose `source` is `null` cannot be used by the assessment: the package
+  defers with "candidate source unknown". This was the open question in
+  assessment-workflow.md section 5; the producer now fills the source when APT reports it.
+- The `apt-cache show` parser has unit tests on sample output only. It has not been run on
+  the lab hosts yet.
 
 ## Compatibility and next boundary
 

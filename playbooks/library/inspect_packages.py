@@ -1,8 +1,8 @@
 """Fixed read-only inspection module for evidence-contract v1 host records.
 
-This module is loaded by ``playbooks/inspect.yml``. It runs only two read-only
-commands on the target (``dpkg-query`` and ``apt-cache policy``) and returns one
-host record shaped like ``schemas/evidence.schema.json``.
+This module is loaded by ``playbooks/inspect.yml``. It runs only three read-only
+commands on the target (``dpkg-query``, ``apt-cache policy`` and ``apt-cache show``)
+and returns one host record shaped like ``schemas/evidence.schema.json``.
 
 The parsing helpers are deliberately importable without Ansible so they can be
 unit-tested on any platform. They do not compare or order versions: assessment
@@ -27,6 +27,9 @@ _VERSION_LINE = re.compile(r"^\s+(?:\*\*\*\s+)?(\S+)\s+(-?\d+)\s*$")
 _ORIGIN_LINE = re.compile(r"^\s+(-?\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+Packages\s*$")
 # "bash:" / "libc6:amd64:"
 _POLICY_HEADER = re.compile(r"^(\S+):\s*$")
+# apt-cache show "Source:" field: "name" or "name (version)".
+_SOURCE_FIELD = re.compile(r"^(\S+)(?:\s+\(([^)\s]+)\))?\s*$")
+_SOURCE_NAME = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 
 
 def _timestamp():
@@ -133,6 +136,48 @@ def parse_apt_policy(text):
     return result
 
 
+def _stanza_source(package, version, field):
+    """Source of one apt-cache stanza, or None when it is not a valid contract source.
+
+    Without a ``Source:`` field the source name and version equal the binary's. A
+    ``Source:`` field without a version means the source version equals the binary
+    version. Nothing is inferred beyond that.
+    """
+    if field is None:
+        name, source_version = package, version
+    else:
+        match = _SOURCE_FIELD.match(field)
+        if match is None:
+            return None
+        name, source_version = match.group(1), match.group(2) or version
+    if not _SOURCE_NAME.match(name) or not source_version or re.search(r"\s", source_version):
+        return None
+    return {"name": name, "version": source_version}
+
+
+def parse_apt_show(text):
+    """Parse ``apt-cache show`` output into ``{(package, architecture, version): source}``.
+
+    Stanzas lacking Package, Version or Architecture are ignored. The first occurrence of a
+    key wins, so a repeated stanza cannot change an earlier answer.
+    """
+    result = {}
+    for stanza in re.split(r"\n\s*\n", text):
+        fields = {}
+        for line in stanza.splitlines():
+            if not line or line[0] in " \t":
+                continue  # continuation line (for example a long Description)
+            key, separator, value = line.partition(":")
+            if separator and key in ("Package", "Version", "Architecture", "Source"):
+                fields.setdefault(key, value.strip())
+        if not all(fields.get(key) for key in ("Package", "Version", "Architecture")):
+            continue
+        source = _stanza_source(fields["Package"], fields["Version"], fields.get("Source"))
+        if source is not None:
+            result.setdefault((fields["Package"], fields["Architecture"], fields["Version"]), source)
+    return result
+
+
 def _candidates(versions, arch):
     candidates = []
     for version, origins in versions.items():
@@ -158,25 +203,34 @@ def _candidates(versions, arch):
     return candidates
 
 
-def apply_policy(packages, policy_text):
-    """Attach available candidates to parsed installed packages in place."""
+def apply_policy(packages, policy_text, show_text=None):
+    """Attach available candidates to parsed installed packages in place.
+
+    ``show_text`` (``apt-cache show`` output) fills each candidate's source. A candidate
+    with no matching stanza keeps ``source: None``, which means unknown.
+    """
     policy = parse_apt_policy(policy_text)
+    sources = parse_apt_show(show_text) if show_text else {}
     for key, package in packages.items():
         name, _, arch = key.partition(":")
         package["candidates"] = _candidates(policy.get(name, {}), arch)
+        for candidate in package["candidates"]:
+            source = sources.get((name, arch, candidate["version"]))
+            if source is not None:
+                candidate["source"] = dict(source)
     return packages
 
 
-def collect(installed_text, policy_text):
+def collect(installed_text, policy_text, show_text=None):
     """Build the package map for one host from fixed command output."""
-    return apply_policy(parse_dpkg_query(installed_text), policy_text)
+    return apply_policy(parse_dpkg_query(installed_text), policy_text, show_text)
 
 
-def host_record(installed_text, policy_text, collected_at=None):
+def host_record(installed_text, policy_text, collected_at=None, show_text=None):
     return {
         "status": "ok",
         "collected_at": collected_at or _timestamp(),
-        "packages": collect(installed_text, policy_text),
+        "packages": collect(installed_text, policy_text, show_text),
         "error": None,
     }
 
@@ -190,13 +244,14 @@ def error_record(code, message, collected_at=None):
     }
 
 
-def _run(command, timeout=120):
+def _run(command, timeout=120, check=True):
     return subprocess.run(
         command,
         capture_output=True,
         text=True,
+        errors="replace",  # package descriptions may contain non-ASCII text
         timeout=timeout,
-        check=True,
+        check=check,
         env={**os.environ, "LC_ALL": "C", "LANG": "C"},
     ).stdout
 
@@ -213,7 +268,13 @@ def main():
         else:
             names = sorted({key.partition(":")[0] for key in packages})
             policy_text = _run(["apt-cache", "policy", *names])
-            apply_policy(packages, policy_text)
+            try:
+                # apt-cache may exit non-zero for names it cannot show; keep what it printed.
+                # Missing or timed-out output only leaves candidate sources unknown (null).
+                show_text = _run(["apt-cache", "show", *names], timeout=300, check=False)
+            except subprocess.TimeoutExpired:
+                show_text = None
+            apply_policy(packages, policy_text, show_text)
             record = {
                 "status": "ok",
                 "collected_at": _timestamp(),
