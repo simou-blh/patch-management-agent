@@ -1,6 +1,17 @@
 .git
+.github
 .env
 data/
+agent-data/
+Seba/
+Seba*/
+Plan/
+tests/
+docs/
+README.md
+README-FULL.md
+plan.md
+*.sqlite
 .venv/
 __pycache__/
 *.pyc
