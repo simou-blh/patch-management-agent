@@ -17,7 +17,7 @@ def error(message):
 
 
 def bearer(authorization):
-    if not authorization or not authorization.startswith("Bearer "):
+    if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "Authorization Bearer token is required")
     token = authorization[len("Bearer "):].strip()
     if not token:

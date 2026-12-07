@@ -500,3 +500,30 @@ not running), and nothing ran on the lab. The scaffold's `agent.manifest.json` k
 placeholder `team_name`; the `agent/` service replaces it with `Equipe Patch Management`.
 Set the container `base_url` when the service is cloned into the platform repository. The 400 skips are the Linux-only `dpkg --compare-versions`
 cross-checks. No `plan.md` checkpoint is ticked and deployment remains blocked.
+
+## Update 2026-12-07 (full-project integration)
+
+Merged `dhya/full-project` into `main`: assessment/plan pipeline (`assessment_builder.py`,
+`planner.py`), approval gates on operator-owned assessment/preflight files, execution
+facade (`executor.py`) with durable runs/jobs/host states, extended report contract,
+canary/fleet coordinator, and the teacher-platform `agent/` service. The root-level
+noyau scaffold from #39/#40 was retired; `agent/` is the single canonical service.
+
+Verified locally (Windows, fastapi/httpx installed at the CI-pinned versions). No live
+lab, Semaphore task or Noyau run is claimed here.
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Full suite | `python -m pytest -q` | **657 passed, 400 skipped** (60 s) | `VERIFIED-LOCAL` |
+| Agent suite | `python -m pytest tests/agent -q` | **15 passed** | `VERIFIED-LOCAL` |
+| JSON/YAML artifacts (incl. agent manifest schema and Dockerfile rules) | `python scripts/check_artifacts.py` | "All JSON/YAML artifacts passed." | `VERIFIED-LOCAL` |
+| Sprint progress bars | `python scripts/update_progress.py` then `--check` | regenerated: S1 60%, S2 75%, S3 80%, S4 40% | `VERIFIED-LOCAL` |
+| Whitespace errors | `git diff --check` | clean | `VERIFIED-LOCAL` |
+| Docker image build/runtime | not re-run here (local engine unavailable) | `NOT-VERIFIED` |
+
+Not verified: Docker build/runtime in this session (Dhia's 2026-11-27 record documents a
+successful build and in-container `/health`). Open items: converge the duplicate
+assessment/plan/rollout modules (MCP path vs agent path), rebase Taha's #34 onto
+`executor.py` and the extended report schema, and the live Semaphore/Noyau runs required
+by S3.5, S4.4 and S4.5. The S3.1 tick relies on the injected transport; no live Semaphore
+adapter is committed.

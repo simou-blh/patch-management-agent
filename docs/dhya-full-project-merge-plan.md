@@ -34,7 +34,7 @@ chosen interfaces.
 | Submission gate on assessment and preflight evidence | `tests/test_plan_gates.py`, `tests/test_mcp_gates.py` | S2.3, S2.5 (failed readiness blocks) |
 | Per-host persisted state | `state` changes in the last commit `30b2433` | S4.2 |
 | Locked dependencies | `uv.lock` | reproducible setup |
-| Teacher-contract FastAPI agent | `agent/`, `requirements-agent.txt`, `docs/AGENT_DELIVERY.md` | superseded by the root-level `main.py`, `agent.manifest.json` and `Dockerfile` on `main`; compare against Dhia's copy and retire the duplicate instead of merging both |
+| Teacher-contract FastAPI agent | `agent/`, `requirements-agent.txt`, `docs/AGENT_DELIVERY.md` | integrated: `agent/` is the canonical service (factory app, non-root Dockerfile on port 9000, schema-checked manifest, delivery guide); the root-level scaffold from #39/#40 was retired |
 | Docs | `vulnerable-fixture.md`, `SPRINT_EVIDENCE.md` | overlaps [fixture-setup.md](fixture-setup.md); reconcile |
 
 ## 4. Suggested PR order
@@ -45,7 +45,26 @@ chosen interfaces.
    ([plan-generation.md](plan-generation.md)) settled, otherwise clean hosts are refused.
 4. Per-host persisted state, once the rollout implementation is chosen.
 5. `uv.lock` (independent, any time).
-6. No separate `agent/` import: the root-level noyau service already implements the contract; reconcile and retire Dhia's copy if it duplicates it.
+6. Done: `agent/` is the canonical teacher service. Remaining: compare its business endpoints with the MCP path (see the outcome section below).
 
 Each PR should keep the existing rule from `AGENTS.md`: record mocked and live results
 separately, and keep deployment blocked until the live sprint gates pass together.
+
+## 5. Integration outcome (2026-12-07)
+
+The branch was merged into `main` with the conflicts resolved and the checks passing:
+
+- `agent/` is the canonical teacher service; the root-level scaffold from #39/#40
+  (`main.py`, `requirements.txt`, `tests/test_agent_contract.py`) was removed. The contract
+  coverage lives in `tests/agent/`.
+- `requirements-agent.txt` is pinned to the versions CI installs; `bearer()` accepts the
+  Bearer scheme case-insensitively; `.env.example` documents `AGENT_DATA_DIR`,
+  `NOYAU_URL` and the operator-only execution settings.
+- `patch_agent/executor.py`, `report.py`, the extended `report.schema.json` and the
+  approval gates are merged; `uv.lock` finally lands (runbook blocker 3).
+- **Duplicate modules remain on purpose for now**: Baha's `matching.py`,
+  `plan_generator.py`, `rollout.py` for the MCP path, and Dhia's
+  `assessment_builder.py`, `planner.py`, `coordinator.py` used by the agent service and
+  cited by the S2.2/S3.4/S4.1 ticks. Converging them is follow-up work, not a merge blocker.
+- Taha's #34 (`semaphore_executor.py`, `report.schema.json`) must rebase onto
+  `patch_agent/executor.py` and the extended report schema before it can merge.
