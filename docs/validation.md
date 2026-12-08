@@ -527,3 +527,47 @@ assessment/plan/rollout modules (MCP path vs agent path), rebase Taha's #34 onto
 `executor.py` and the extended report schema, and the live Semaphore/Noyau runs required
 by S3.5, S4.4 and S4.5. The S3.1 tick relies on the injected transport; no live Semaphore
 adapter is committed.
+
+## Update 2026-12-08 (local checks and Docker smoke)
+
+Local verification on Linux at `main` `d313e14` plus the newly added operator-only
+Semaphore transport. No live lab, Semaphore task or Noyau run is claimed; no `plan.md`
+checkpoint is ticked.
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Full suite | `uv run --no-sync python -m pytest -q` | **693 passed, 400 skipped** (8 s; 657 before the new transport tests) | `VERIFIED-LOCAL` |
+| New transport/runner tests | `python -m pytest tests/test_semaphore_transport.py -q` | **36 passed** (fake HTTP opener and fake facade; no network): transport, runner, a full canary/fleet coordinator run, `ExecutionFacade` start/refresh/blocked-mutation through the transport, and the operator CLI happy path plus its approval refusal | `VERIFIED-LOCAL` |
+| JSON/YAML artifacts | `python scripts/check_artifacts.py` | "All JSON/YAML artifacts passed." | `VERIFIED-LOCAL` |
+| Sprint progress bars | `python scripts/update_progress.py --check` | "README sprint bars are current." | `VERIFIED-LOCAL` |
+| Whitespace errors | `git diff --check` | clean | `VERIFIED-LOCAL` |
+
+Docker (local engine, `main` `d313e14`):
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Image build | `docker build -t patch-management-agent:main .` | success | `VERIFIED-LOCAL` |
+| No secrets in the image | `docker run --rm --entrypoint sh <image> -c 'ls -a /app; find /app -maxdepth 2 -name ".env*" ...'` | `/app` holds only `agent`, `agent.manifest.json`, `lab`, `patch_agent`, `policies`, `requirements-agent.txt`, `schemas`; no `.env`, `data/` or `agent-data/` | `VERIFIED-LOCAL` |
+| Host-port mapping and health | `docker run -d -p 127.0.0.1:9000:9000 <image>`; `curl http://127.0.0.1:9000/health` | envelope `status=ok`, `version=1.0.0`, `execution_enabled=false` | `VERIFIED-LOCAL` |
+| Five-endpoint contract | `python scripts/agent_smoke.py --url http://127.0.0.1:9000 ...` | health, config-schema, activate, status `running`, exchange/notify and deactivate (`data_purged=true`) all passed | `VERIFIED-LOCAL` |
+
+Code added in this change: `patch_agent/semaphore_transport.py` — an operator-only
+Semaphore HTTP transport for `ExecutionFacade` (`POST /api/project/{id}/tasks`, task
+status/output, ANSI-stripped v1-envelope extraction keyed by the playbook markers
+`fleet_preflight`/`host_patch`/`host_verify`/`host_recover`) plus `FacadeRunner`, which
+binds it to the canary/fleet coordinator with arguments derived only from the stored
+plan, published evidence and operator environment. The module also provides the operator
+entry point `python -m patch_agent.semaphore_transport RUN_ID --expected-hash HASH
+[--allow-mutation] [--allow-fleet]`, which requires an already-approved plan at exactly
+that hash, reads credentials from `SEMAPHORE_API_TOKEN` or `SEMAPHORE_ADMIN_PASSWORD`,
+keeps mutation and fleet rollout off unless the matching flags are passed, writes the
+report under `PATCH_AGENT_DATA_DIR`, and prints no secret material. Offline tests cover
+request shaping, status mapping, envelope extraction, approval-gate refusal, failed
+tasks, timeouts and the CLI. **Not verified:** any live Semaphore call, the live
+`environment`/`limit` task fields and the real playbook-variable contract. Live task
+creation remains part of S3.5/S4.4/S4.5.
+
+Documentation refreshed in this change: runbook blockers #1, #3, #4, #6, #7 and #11–#13;
+`semaphore/ids.json` policy wording (committed, runtime IDs only, never model-supplied);
+open questions Q1–Q4 and Q6–Q8 marked resolved/deferred with owners; AGENT_DELIVERY CI
+coverage, branch and Docker wording aligned with `agent/` and `requirements-agent.txt`.

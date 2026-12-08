@@ -28,8 +28,12 @@ Do not install WSL, VirtualBox or Docker only to work on documentation.
 
 ## 3. Verified local commands (Windows PowerShell, repo root)
 
-Re-checked 2026-11-27 on Windows at `main` commit `5a47184`. The earlier
-2026-10-31 results (99 tests) are kept in [validation.md](validation.md).
+Re-checked 2026-12-08 on Linux at `main` `d313e14`: `python -m pytest -q` =>
+**693 passed, 400 skipped** (657 before the Semaphore transport tests); `scripts/check_artifacts.py` and
+`scripts/update_progress.py --check` pass; the Docker image builds, contains no
+`.env`, maps `127.0.0.1:9000:9000`, answers `/health` and passes the five-endpoint
+smoke test (see [validation.md](validation.md#update-2026-12-08-local-checks-and-docker-smoke)).
+The 2026-11-27 results below are kept as recorded.
 
 ```powershell
 uv sync
@@ -116,7 +120,7 @@ PR review; nothing here changes code.
 | 1 | Evidence format is the versioned contract v1 ([evidence-contract.md](evidence-contract.md), S1.2a merged). The operator importer and `submit_plan` consume it (PR #11); a Semaphore-run export is still pending. | plan.md S1.2 | Abderaouf, Wassim, Baha |
 | 2 | The plan-validation input is a v1 export imported by the operator collector into `data/evidence.json` (PR #11). The legacy manual map is rejected; no silent migration or invented timestamps. | evidence-contract.md | Wassim |
 | 3 | Inspection, preflight and verification templates are read-only; patch, verify and recover are simulate-only. Deployment_unblocked defaults to false. | plan.md section 1 | Abderaouf, Taha |
-| 4 | Template IDs are agreed between Taha and Abderaouf and recorded in an operator-owned mapping, not in model-visible config. | plan.md S1.2d, SETUP.md | Taha, Abderaouf |
+| 4 | Template IDs are agreed between Taha and Abderaouf and recorded in the operator-owned `semaphore/ids.json` (runtime IDs only, never secrets). Only operator-run processes read it; template IDs never come from the model, plan content or tool arguments. | plan.md S1.2d, SETUP.md | Taha, Abderaouf |
 | 5 | Mocked/synthetic results and live results are recorded in separate places and never merged into one pass/fail claim. | Sprint 1 PDF (Dhia) | Dhia |
 | 6 | A plan checkbox is ticked only after merged work plus an `Evidence:` reference. This runbook does not tick any. | AGENTS.md, plan.md section 5 | Whole team |
 | 7 | Deployment requests stay blocked for every plan, including approved ones, for all of Sprint 1. | interfaces.md | Whole team |
@@ -203,19 +207,19 @@ scenario table in [plan.md](../plan.md). None runs against a real lab yet.
 
 | # | Blocker | Owner | Notes |
 |---|---|---|---|
-| 1 | The lab and Semaphore were brought up on 2026-11-17/18 according to [semaphore-setup.md](semaphore-setup.md), but no live run is recorded in [validation.md](validation.md) yet (VMs, SSH from WSL, Docker-to-host-only routing, Semaphore `inspect` run). | Taha | Everything tagged `PENDING-LIVE` depends on it. See the live gates in [SETUP.md](../SETUP.md). |
+| 1 | **Resolved:** live lab runs are recorded in [validation.md](validation.md) — the Semaphore `inspect` job and collector import, plus preflight/patch/verify/recover scenarios on 2026-11-27 (summaries only; raw logs stay outside Git). Remaining live gate: no live Semaphore run exercises the committed transport adapter yet. | Taha, Dhia | S1.1 stays open for the signed-osquery and snapshot evidence in #2. |
 | 2 | Bootstrap with pinned SHA-256 is merged in [PR #8](https://github.com/simou-blh/patch-management-agent/pull/8); signed-package verification and real VM installation remain unverified. | Taha | Operator command: see [SETUP.md section 4](../SETUP.md#4-ssh-and-osquery). Required before accepting S1.1. |
-| 3 | Transitive Python dependencies are not locked in Git; `uv.lock` is generated locally and untracked. | Taha | Review and commit once; others pull it. |
-| 4 | The operator importer accepts contract-v1 exports and `inspect.yml` now emits them (read-only run verified on vm-01/vm-02/vm-03 from WSL, outside Semaphore); trusted Semaphore transport is unverified. | Abderaouf, Wassim, Taha | S1.2c merge and the live S1.3 handoff remain pending; do not fabricate exports. |
+| 3 | **Resolved:** transitive Python dependencies are locked in Git: `uv.lock` was committed (commit `4cd3a6a`, "Lock Python dependencies with uv"). | Taha | — |
+| 4 | **Resolved for inspection:** `inspect.yml` emits contract v1 (S1.2c merged), and the 2026-11-27 Semaphore `inspect` run exported evidence the collector imported (wrong targets and stale evidence rejected). Trusted Semaphore transport for the mutating stages is unverified (adapter committed; no live run yet). | Abderaouf, Wassim, Taha | S1.5c (osquery inventory and trusted candidates) still needs its owner's live recording. |
 | 5 | Import/submission enforce freshness and complete successful host results; the operator age limit and producer/consumer agreement still need team confirmation. | Wassim | Explicit policy is required (S1.2b); see [SETUP.md](../SETUP.md) for configuration and legacy-file handling. |
-| 6 | `semaphore/templates.json` is a design list. A Semaphore project and the five template IDs now exist (`semaphore/ids.json`, [semaphore-setup.md](semaphore-setup.md)); only the `inspect` run is documented, and the other templates are not yet shown to run. | Taha, Abderaouf | S1.2d. |
-| 7 | Debian version helpers are merged in [PR #6](https://github.com/simou-blh/patch-management-agent/pull/6); advisory/assessment contracts are merged (PR #7). The matching engine, plan generator and advisory-cache converter are merged as offline code; the vulnerable-package fixture has only its public section 1 filled and nothing has run on the lab. | Baha | S1.4a records helper verification; remaining contracts/fixtures belong to Sprint 1, matching to Sprint 2. |
+| 6 | Template IDs are recorded in `semaphore/ids.json` (committed; runtime IDs only, never secrets). `inspect` and `verify` templates ran live; `preflight`/`patch`/`recover` live scenarios ran from the WSL Ansible controller, not yet through their Semaphore templates. | Taha, Abderaouf | S1.2d: record the mapping and demonstrate the inspection/verification templates with the agreed output. |
+| 7 | Debian helpers (PR #6), advisory/assessment contracts (PR #7), matching engine, plan generator, rollout coordinator and advisory-cache converter are merged; matching and the converter are verified against real tracker data (2026-12-05 record). The vulnerable-package fixture has only its public section 1 and no lab reset section. | Baha, Taha | S2.1 (fixture) and S2.5d (real assessment of lab evidence) remain. |
 | 8 | Box availability: the pinned Bento version must still be downloadable when the lab is built, and its real size is unmeasured. | Taha | Check before downloading; see [download-budget.md](download-budget.md). |
 | 9 | **Resolved:** verification results are dated and installed-tool notes identify the original machine. | Ahmed | [PR #5](https://github.com/simou-blh/patch-management-agent/pull/5) merged on 2026-11-04; the original validation record remains preserved. |
 | 10 | `scripts/check_env.sh` is bash and only runs in WSL. `scripts/check_env.py` is the Python equivalent: by default it checks tools, and with `--live` it also checks Docker, Ansible, osquery, SSH and Semaphore. Whether `--live` passes on the lab machine is not recorded yet. | Dhia | Record live check results from the lab machine. |
-| 11 | Preflight has parser/contract tests but has not run against the live lab; backup roots, configuration paths and recovery artifacts are operator-supplied. | Abderaouf | S2.4; a real run must prove a ready host and a blocked host. |
-| 12 | Patch, verify and recovery playbooks are implemented in simulate mode only; `deployment_unblocked` defaults to false. Live patching, service restarts and recovery on the real lab are pending. | Abderaouf | S3.2 and S3.3; requires live lab and approved canary. |
-| 13 | The five fixed playbooks ran read-only on vm-01/vm-02/vm-03; the sequential rollout coordinator (Baha) and live fleet rollout are pending. `deployment_unblocked` defaults to false. | Abderaouf, Baha | S4.1; requires live lab, Semaphore templates and approved canary. |
+| 11 | **Resolved:** live preflight is recorded (2026-11-27): ready hosts with backup and three verified artifacts, plus a blocked host (`not_ready`, blocking `candidates`). S2.4 is ticked with that evidence. | Abderaouf | — |
+| 12 | **Resolved for the playbooks:** patch, verify and recovery ran live on 2026-11-27 (canary applied and verified 5/5, recovery restored and re-verified, scope expansion refused). Remaining: drive them through the execution facade and the committed Semaphore transport with the operator enabling mutation. | Abderaouf, Meftah | S3.5 remains the combined-control demonstration. |
+| 13 | **Resolved for playbooks and sequence:** the operator-driven sequential success and stop/recovery records exist (2026-11-27) and the coordinator code enforces the same order and stop rules with tests (S4.1 ticked). Remaining: a coordinator-driven live rollout through the transport adapter. | Abderaouf, Baha, Dhia | S4.4/S4.5 live demonstration pending. |
 
 ## 10. Sprint 1 acceptance checklist
 

@@ -1,6 +1,6 @@
 # Assessment-to-approval workflow
 
-Sprint 2 documentation draft. It describes what exists on main on 2026-11-26
+Sprint 2 documentation draft. It describes what exists on main on 2026-12-08
 and marks what does not exist yet. Deployment stays blocked for every plan. This page
 does not tick any `plan.md` checkpoint.
 
@@ -11,9 +11,9 @@ Sources: [interfaces.md](interfaces.md), [evidence-contract.md](evidence-contrac
 
 | # | Stage | Done by | State |
 |---|---|---|---|
-| 1 | Inspect the hosts with the fixed read-only `playbooks/inspect.yml` | Operator | Emits contract v1. A read-only run on vm-01, vm-02 and vm-03 from WSL was verified outside Semaphore; the Semaphore-run export is pending. |
+| 1 | Inspect the hosts with the fixed read-only `playbooks/inspect.yml` | Operator | Emits contract v1. A WSL read-only run and the 2026-11-27 Semaphore `inspect` export were both imported by the collector (`ok=6/2/2`); wrong targets and stale evidence were rejected. |
 | 2 | Import the export with `python -m patch_agent.collector` | Operator | Implemented (PR #11). |
-| 3 | Assess advisories against the evidence | Baha | Offline matching engine, plan generator and advisory-cache converter are merged. They are tested with synthetic and public tracker data, are not connected to `submit_plan` or MCP, and have not assessed real lab evidence. Matching is S2.2, still unchecked. |
+| 3 | Assess advisories against the evidence | Baha | Two offline pipelines exist: `assessment_builder.py`/`planner.py` (used by the `agent/` service and the plan gates) and `matching.py`/`plan_generator.py`/`rollout.py` (Baha's, tests only). Neither has assessed real lab evidence (S2.5d). |
 | 4 | Submit a plan with `submit_plan` | Model, through the approval MCP | Implemented. |
 | 5 | Review and decide with `python -m patch_agent.operator` | Human operator | Implemented. |
 | 6 | Request deployment with `request_deployment` | Model | Always returns a blocked report; no job starts. |
@@ -107,22 +107,38 @@ An assessment does not provide `run_id`, `targets`, `canary`, `verification` or 
 
 ## 5. Open questions
 
-Raised in the PR #7 review; to settle with Baha and Wassim before plan generation is built.
-Two of the original six were settled by the PR #7 review commits and are removed here:
-recording "assessed, no advisory known" (the `no_known_advisory` finding), and the
-candidate-source problem (fixed versions are source versions and the decision carries a
-`proposed_source_version`, which is what is compared).
+Raised in the PR #7 review. Status as of 2026-12-08; each item still needs its
+owner's yes/no. Proposed answers and ownership are in
+[open-questions-proposals.md](open-questions-proposals.md). Q5 is resolved and is
+kept below for reference. Earlier review commits already settled recording
+"assessed, no advisory known" (`no_known_advisory`) and the candidate-source
+comparison (decisions carry `proposed_source_version`).
 
-1. Who fills `verification` and `recovery`? S2.3 binds configured policies into plans.
-2. Plan targets must equal the evidence targets, but an assessment only lists hosts that have results.
-3. `packages` needs at least one item, so a fleet with nothing to patch has no valid plan.
-4. Nothing links a submitted plan back to an assessment.
-5. Candidate source: resolved. The producer fills it from `apt-cache show` (PR #36); a candidate whose source is unknown stays `null` and the assessor defers with "candidate source unknown". The assessor never derives it.
-6. `release`: evidence has no release field. Who checks that the hosts run the release of the advisory cache?
-7. `canary`: is it checked against `targets` and against the operator-configured canary?
-8. Which MCP server exposes assessment, given that only two facade servers are allowed?
-
-Proposed answers to these questions: [open-questions-proposals.md](open-questions-proposals.md).
+1. **Who fills `verification` and `recovery`?** Proposed, partly implemented:
+   `planner.build_plan` and the `agent/` service apply fixed defaults; the policy
+   binding (S2.3) still needs Wassim's confirmation. The model never supplies them.
+2. **Targets vs assessment results.** Resolved in code, pending confirmation:
+   `planner.build_plan` uses the evidence targets and refuses failed or missing
+   hosts instead of silently dropping them.
+3. **Nothing to patch.** Deferred to the pipeline-convergence decision:
+   `planner.build_plan` inserts an explicit defer entry per host, while
+   `plan_generator.generate_plan` raises `NothingToPatch`. The team must pick one
+   behavior before S2.5d.
+4. **Nothing links a plan to an assessment.** Deferred: needs the optional
+   `assessment_sha256` field in `plan.schema.json` (Wassim). Not implemented.
+5. Candidate source: resolved. The producer fills it from `apt-cache show`
+   (PR #36); a candidate whose source is unknown stays `null` and the assessor
+   defers with "candidate source unknown". The assessor never derives it.
+6. **`release`.** Deferred: evidence has no release field; until Baha and
+   Abderaouf add a producer-observed host release, the operator remains
+   responsible for matching the advisory-cache release.
+7. **`canary`.** Partially resolved: `submit_plan` already requires `canary` to
+   be one of the targets; equality with the operator-configured canary (`vm-01`
+   in `lab/hosts.json`) is not enforced. Deferred to Wassim.
+8. **Which MCP server exposes assessment?** Deferred: the `agent/` service
+   exposes `POST /api/v1/assess`, but no MCP assessment tool exists. The proposal
+   (read-only tool on the Fleet MCP, plan still submitted through `submit_plan`)
+   still needs Baha and Wassim.
 
 ## 6. Verified today
 

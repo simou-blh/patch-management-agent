@@ -105,7 +105,10 @@ docker run --rm -p 9000:9000 \
 - The manifest’s `endpoints.base_url` is `http://localhost:9000` for a local demo; when
   submitting from another container, override it with
   `scripts/submit_agent.py --base-url http://patch-management-agent:9000`.
-- The image listens on port 9000 and has a `/health` healthcheck.
+- The image listens on port 9000 and has a `/health` healthcheck. The host-port
+  mapping `127.0.0.1:9000:9000`, the `/health` endpoint and
+  `scripts/agent_smoke.py` were verified against a freshly built image on
+  2026-12-08 (local Docker; see [validation.md](validation.md#update-2026-12-08-local-checks-and-docker-smoke)).
 
 ## 6. Submit to the Noyau
 
@@ -196,14 +199,14 @@ The header carries the tenant API key received at activation. The Noyau validate
 against the subscription and records the event. Webhook failures never fail a business
 request.
 
-## 10. Testing and pushing on `dhya/full-project`
+## 10. Testing and pushing a branch
 
 `Seba/` is reference only. It is in `.gitignore`; never stage it.
 
 ```bash
-git switch dhya/full-project
+git switch <your-branch>
 git status --short                # only intended files
-python -m pytest -q               # 522 passed, 400 skipped locally
+python -m pytest -q               # 693 passed, 400 skipped locally (2026-12-08)
 python scripts/check_artifacts.py
 python scripts/update_progress.py --check
 git diff --check
@@ -216,12 +219,11 @@ git push origin dhya/full-project
 Never push to `main`, never force-push, never commit `.env`, keys, tokens, raw lab logs,
 `Seba/`, `Plan/` or `agent-data/`.
 
-**CI coverage note:** the repository’s existing `ci.yml` installs the core dependencies
-only. Until a maintainer with GitHub `workflow` scope adds
-`fastapi==0.165.0 httpx==0.27.2 uvicorn==0.54.0` to its install step, the
-`tests/agent/` directory is skipped by the core CI (via `pytest.importorskip`) and the
-agent contract is verified locally and by the Docker `/health` check. Add those three
-pins to the install step to run `tests/agent` in CI.
+**CI coverage note:** the `CI` workflow already installs the FastAPI/httpx/uvicorn
+pins (added with #39; now `fastapi==0.165.2`, `httpx==0.29.0`, `uvicorn==0.54.0`,
+matching `requirements-agent.txt`), so `tests/agent/` runs in CI as well as
+locally. The Docker `/health` check and `scripts/agent_smoke.py` remain the
+container-level verification.
 
 To test with the real Noyau, extract/run it **outside** this repository:
 

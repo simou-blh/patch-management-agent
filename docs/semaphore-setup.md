@@ -93,12 +93,22 @@ regenerated only when missing, so the edit persists.
    environment. `preflight/patch/recover` are fail-gates by design.
 
 Record the IDs the UI assigns into the operator-owned `semaphore/ids.json`
-(kept out of Git; IDs and names only, never secrets):
+(committed: runtime IDs only, never secrets). Only operator-run processes read
+it — the model never chooses, supplies or sees template IDs as tool arguments:
 
 ```text
 GET http://localhost:3000/api/projects                          → project id
 GET http://localhost:3000/api/project/{id}/keys|inventory|repositories|templates
 ```
+
+The operator entry point for the fixed templates is
+`python -m patch_agent.semaphore_transport RUN_ID --expected-hash HASH`
+(add `--allow-mutation` for patch/recover and `--allow-fleet` to roll past the
+canary). It refuses anything but an approved plan at exactly that hash, reads
+`SEMAPHORE_API_TOKEN` or `SEMAPHORE_ADMIN_PASSWORD` from the operator
+environment, keeps mutation and fleet rollout off by default, and writes the
+report under `PATCH_AGENT_DATA_DIR`. It has offline tests only; the first live
+run is Taha's lab gate.
 
 ## 6. The container SSH trap (host-key verification)
 
