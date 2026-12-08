@@ -24,3 +24,10 @@ For more details, check the [details file](detailes.md).
 [Setup](SETUP.md) · [Full configuration guide](README-FULL.md) · [Agent delivery](docs/AGENT_DELIVERY.md) · [Team plan](plan.md)
 
 ![Project architecture](architecture-black.svg)
+
+## License
+
+Educational Use License: educational and non-commercial use is permitted,
+including hosting in the ESTIN Noyau platform. Commercial exploitation
+(sale, commercial hosting, integration into a commercial product) requires
+the prior written permission of all six authors. See [LICENSE](LICENSE).
