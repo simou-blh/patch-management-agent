@@ -1,10 +1,7 @@
 # Sprint 1 producer/consumer interface agreement (draft)
 
-Status: **draft for team review**. This document records the proposed producer/consumer
-decisions for S1.2b. It does not by itself tick a plan checkpoint; the team must confirm
-or correct it and record the agreement in a merged PR.
-
-Deployment remains blocked.
+Status: **confirmed by the team** (2026-12-09). This document records the
+producer/consumer decisions for S1.2b; deployment remains blocked.
 
 ## Participants
 
