@@ -15,8 +15,8 @@ The sprint bars below track recorded acceptance and move only with evidence in p
 
 ```text
 Sprint 1  Lab & trusted evidence  [█████████████░░░░░░░]  65%  2/5 full checkpoints
-Sprint 2  Assessment & readiness  [███████████████░░░░░]  75%  3/5 full checkpoints
-Sprint 3  Canary & recovery       [████████████████░░░░]  80%  4/5 full checkpoints
+Sprint 2  Assessment & readiness  [████████████████████] 100%  5/5 full checkpoints
+Sprint 3  Canary & recovery       [████████████████████] 100%  5/5 full checkpoints
 Sprint 4  Fleet & delivery        [████████░░░░░░░░░░░░]  40%  2/5 full checkpoints
 ```
 

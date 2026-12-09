@@ -593,3 +593,32 @@ image-content and five-endpoint smoke results are recorded in the 2026-12-08 ent
 not re-run here. Live task creation and the real playbook-variable contract remain
 unverified; [execution-path.md](execution-path.md) records the canonical path decision and
 the live runs still required.
+
+## Update 2026-12-09 (Docker stand-in lab: fixture, Semaphore, canary and recovery)
+
+The lab described here is a **Docker stand-in**, not the VirtualBox VMs: three Debian 12
+containers named vm-01..vm-03 with SSH, driven by an Ansible controller container, plus a
+local Semaphore v2.19.17 (project 1, templates inspect=1/preflight=2/patch=3/verify=4/recover=5)
+cloning a local bare mirror of this repository. Raw task logs stay outside Git.
+
+| Check | Command / task | Result | Tag |
+|---|---|---|---|
+| Fixture | OpenSSH downgraded to `1:9.2p1-2+deb12u7` and `libzstd1` to `1.5.4+dfsg2-5`; fixed candidates offered | Installed/candidate split confirmed on all three hosts | `VERIFIED-LAB` |
+| Semaphore inspect | Template 1, task #8 | success, contract-v1 envelope for all three hosts | `VERIFIED-LAB` |
+| Collector | `python -m patch_agent.collector` on the exported envelope | `data/evidence.json` published; stale/wrong-target rejection unchanged | `VERIFIED-LAB` |
+| Advisory cache | `scripts/build_advisory_cache.py` | 94.5 MB Debian tracker; 3742 source packages | `VERIFIED-LAB` |
+| Assessment and plan | `scripts/build_assessment.py`, `scripts/build_plan.py` | affected=243, fixed=102, no_known_advisory=108, uncertain=3; plan patches `libzstd1` on 3 hosts; hash `441f6236…` | `VERIFIED-LAB` |
+| Approval | `python -m patch_agent.operator approve` | decision `approved` at the reviewed hash | `VERIFIED-LAB` |
+| Preflight | `playbooks/preflight.yml` with backup and artifact caching | `ready` on all three hosts, backup and artifact `verified` | `VERIFIED-LAB` |
+| Canary patch/verify | vm-01 only, `deployment_unblocked=true` | `libzstd1` applied `1.5.4+dfsg2-5` → `+deb12u1`, verify pass | `VERIFIED-LAB` |
+| Failure and recovery | vm-02 verify fails on the wrong expected version, then recovery | package restored in one transaction, `sshd_config` restored from the backup, follow-up verify passes, `manual_intervention=false` | `VERIFIED-LAB` |
+| Fleet | vm-02 then vm-03 patch/verify | both applied and verified; vm-03 was untouched during the earlier failure | `VERIFIED-LAB` |
+| Facade transport | `python -m patch_agent.semaphore_transport lab-2026-12-09e --allow-mutation` | canary preflight/patch/verify succeeded as Semaphore tasks 21/22/23; report `partial` (fleet disabled) | `VERIFIED-LAB` |
+| Report/log audit | `python -m patch_agent.report_audit` on report + task logs | **found a real mismatch**: Semaphore ignores the API `limit` (upstream issue #3029), so each task ran on every host and the envelope came from the last one | `VERIFIED-LAB` |
+| Stage variable shapes | transport fix commit `6589561` | patch/verify/recover now send `action/expected_installed/target_version/architecture` and version-keyed candidates; 36 transport tests pass | `VERIFIED-LOCAL` |
+
+Not verified: the VirtualBox lab, signed osquery installation, real Noyau integration, and
+per-host isolation through the Semaphore API until the upstream `limit` bug is worked around
+(host-specific inventories/templates are the candidate fix). The facade still blocks a
+duplicate run (`run already exists`). Deployment and fleet execution remain blocked by
+default.
