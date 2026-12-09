@@ -210,8 +210,10 @@ class FacadeRunner:
     def patch(self, host):
         extra = {
             "patch_expectations": [
-                {"name": entry["name"], "current_version": entry["current_version"],
-                 "proposed_version": entry["proposed_version"]}
+                {"name": entry["name"], "action": "patch",
+                 "architecture": self._architecture(host, entry["name"]),
+                 "expected_installed": entry["current_version"],
+                 "target_version": entry["proposed_version"]}
                 for entry in self.entries[host]],
             "patch_candidates": self._candidates(host),
             "patch_canary": "true" if host == self.plan["canary"] else "false",
@@ -222,7 +224,9 @@ class FacadeRunner:
     def verify(self, host):
         extra = {
             "verify_expectations": [
-                {"name": entry["name"], "proposed_version": entry["proposed_version"]}
+                {"name": entry["name"],
+                 "architecture": self._architecture(host, entry["name"]),
+                 "expected_version": entry["proposed_version"]}
                 for entry in self.entries[host]],
             "deployment_unblocked": "true",
         }
@@ -232,7 +236,9 @@ class FacadeRunner:
         env = dict(self.recover_env)
         env.setdefault("deployment_unblocked", "true")
         env.setdefault("recover_previous_packages", [
-            {"name": entry["name"], "version": entry["current_version"]}
+            {"name": entry["name"],
+             "previous_version": entry["current_version"],
+             "architecture": self._architecture(host, entry["name"])}
             for entry in self.entries[host]])
         backup = self._preflight.get(host, {}).get("hosts", {}).get(host, {}).get("backup", {})
         files = backup.get("files", []) if isinstance(backup, dict) else []
@@ -245,16 +251,30 @@ class FacadeRunner:
     # ---- internals -----------------------------------------------------------
 
     def _candidates(self, host):
-        """Candidate versions from the evidence the approved plan was bound to."""
+        """Candidate versions in the shape the patch module expects.
+
+        ``{package: {version: {architecture}}}``; the evidence stores a list.
+        """
         packages = self.evidence["hosts"][host]["packages"]
         out = {}
         for entry in self.entries[host]:
             name = entry["name"]
             record = packages.get(name) or packages.get(f"{name}:amd64")
             if record is not None:
-                out[name] = {"installed": record["installed"],
-                             "candidates": record["candidates"]}
+                out[name.partition(":")[0]] = {
+                    candidate["version"]: {
+                        "architecture": self._architecture(host, name)}
+                    for candidate in record["candidates"]
+                }
         return out
+
+    def _architecture(self, host, name):
+        """Architecture-qualified plan/evidence names carry the architecture."""
+        if ":" in name:
+            return name.partition(":")[2]
+        packages = self.evidence["hosts"][host]["packages"]
+        key = next((item for item in packages if item.startswith(name + ":")), None)
+        return key.partition(":")[2] if key else "amd64"
 
     def _run(self, host, stage, extra_vars):
         try:

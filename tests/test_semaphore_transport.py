@@ -228,11 +228,9 @@ def test_patch_derives_scope_candidates_and_canary_from_the_plan(plan, evidence)
     host, stage, extra = facade.started[0]
     assert (host, stage) == ("vm-02", "patch")
     assert extra["patch_expectations"] == [{
-        "name": "curl:amd64", "current_version": "7.88.1-10",
-        "proposed_version": "7.88.1-10+deb12u1"}]
-    assert extra["patch_candidates"]["curl:amd64"]["installed"] == "7.88.1-10"
-    assert extra["patch_candidates"]["curl:amd64"]["candidates"][0]["version"] == \
-        "7.88.1-10+deb12u1"
+        "name": "curl:amd64", "action": "patch", "architecture": "amd64",
+        "expected_installed": "7.88.1-10", "target_version": "7.88.1-10+deb12u1"}]
+    assert extra["patch_candidates"]["curl"]["7.88.1-10+deb12u1"]["architecture"] == "amd64"
     assert extra["patch_canary"] == "false"
     assert extra["deployment_unblocked"] == "true"
     assert envelopes.requested == [("1", "host_patch")]
@@ -250,7 +248,8 @@ def test_verify_sends_the_approved_versions(plan, evidence):
     _, stage, extra = facade.started[0]
     assert stage == "verify"
     assert extra["verify_expectations"] == [{
-        "name": "curl:amd64", "proposed_version": "7.88.1-10+deb12u1"}]
+        "name": "curl:amd64", "architecture": "amd64",
+        "expected_version": "7.88.1-10+deb12u1"}]
 
 
 def test_recover_uses_the_approved_previous_versions_and_preflight_backups(plan, evidence):
@@ -260,7 +259,8 @@ def test_recover_uses_the_approved_previous_versions_and_preflight_backups(plan,
     _, stage, extra = facade.started[-1]
     assert stage == "recover"
     assert extra["recover_previous_packages"] == [
-        {"name": "curl:amd64", "version": "7.88.1-10"}]
+        {"name": "curl:amd64", "previous_version": "7.88.1-10",
+         "architecture": "amd64"}]
     assert extra["recover_config_paths"] == ["/var/backups/curl.conf"]
     assert extra["deployment_unblocked"] == "true"
 
