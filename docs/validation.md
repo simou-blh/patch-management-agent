@@ -571,3 +571,25 @@ Documentation refreshed in this change: runbook blockers #1, #3, #4, #6, #7 and 
 `semaphore/ids.json` policy wording (committed, runtime IDs only, never model-supplied);
 open questions Q1–Q4 and Q6–Q8 marked resolved/deferred with owners; AGENT_DELIVERY CI
 coverage, branch and Docker wording aligned with `agent/` and `requirements-agent.txt`.
+
+## Update 2026-12-09 (ultimate merge verification)
+
+Verified the merge of PR #45 (content of #44 and #43) on `main` `a12dfb7`, locally on
+Windows. This is a code/offline verification only; no live Semaphore, Noyau or lab run is
+claimed and no `plan.md` checkpoint is ticked.
+
+| Check | Command | Result | Tag |
+|---|---|---|---|
+| Full suite | `python -m pytest -q` | **707 passed, 400 skipped** (123 s) | `VERIFIED-LOCAL` |
+| JSON/YAML artifacts | `python scripts/check_artifacts.py` | "All JSON/YAML artifacts passed." | `VERIFIED-LOCAL` |
+| Sprint progress bars | `python scripts/update_progress.py --check` | "README sprint bars are current." | `VERIFIED-LOCAL` |
+| Whitespace errors | `git diff --check` | clean | `VERIFIED-LOCAL` |
+| CI | GitHub Actions on `a12dfb7` | CI #122 success | `VERIFIED-CI` |
+
+The merge adds the operator-only Semaphore transport (`patch_agent/semaphore_transport.py`),
+the rollout-path executor and automated evidence harvest (`patch_agent/semaphore_executor.py`,
+`patch_agent/auto_evidence.py`), and the corrected operator template IDs. Docker build,
+image-content and five-endpoint smoke results are recorded in the 2026-12-08 entry and were
+not re-run here. Live task creation and the real playbook-variable contract remain
+unverified; [execution-path.md](execution-path.md) records the canonical path decision and
+the live runs still required.
