@@ -137,6 +137,10 @@ Restoring snapshots is an operator action: it discards guest changes since the s
 
 ## 5. Semaphore (download stage)
 
+See [docs/semaphore-setup.md](docs/semaphore-setup.md) for the full operator
+walkthrough, including the known traps (first-boot admin, database path, container
+SSH config) that were found while bringing this stack live.
+
 Start Docker Desktop. In Settings → Resources → WSL Integration, enable Kali if
 available, then check `docker info` from WSL. The CLI must reach the daemon before
 continuing. Do not install a second Docker daemon for this setup.
