@@ -2,6 +2,14 @@
 
 AI-assisted patch management for Debian fleets: inventory, security update prioritization, human approval, and canary rollout.
 
+**Implementation**
+
+```text
+Implementation    [████████████████████] 100%  code, tests, docs, CI, Docker
+```
+
+The sprint bars below track recorded acceptance and move only with evidence in plan.md.
+
 <!-- sprint-progress:start -->
 **Sprint progress**
 
@@ -14,6 +22,12 @@ Sprint 4  Fleet & delivery        [████████░░░░░░░
 
 Verified checkpoints and substeps · [Criteria and evidence](plan.md#5-sprint-progress).
 <!-- sprint-progress:end -->
+
+**Live verification**
+
+```text
+Live verification [█████████████░░░░░░░] 65%  recorded lab evidence only
+```
 
 ESTIN Conduite de projet, 2026–2027. Supervisors: Pr. SEBAA Abderrazak and Dr. MANSOUR Abdelaziz.
 
