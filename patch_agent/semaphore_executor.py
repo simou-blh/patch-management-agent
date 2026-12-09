@@ -1,5 +1,9 @@
 """Operator-only Semaphore executor implementing the rollout interface.
 
+Canonical-path note: this rollout-path executor is retained as an alternative; the
+canonical operator path is ``patch_agent.semaphore_transport`` (ExecutionFacade +
+Coordinator, see docs/execution-path.md). Do not extend this module.
+
 Bridges ``patch_agent.rollout.run_rollout`` to the real templates: every stage
 becomes one Semaphore task (per-host ``limit``) whose emitted v1 envelope is
 extracted from the task log, ANSI-stripped, and returned to the coordinator,
