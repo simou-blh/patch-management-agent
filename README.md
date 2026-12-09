@@ -2,17 +2,6 @@
 
 AI-assisted patch management for Debian fleets: inventory, security update prioritization, human approval, and canary rollout.
 
-<!-- submission-status:start -->
-**Submission readiness**
-
-```text
-Submission  [████████████████████] 100%  code, tests, docs, CI, Docker, license, teacher agent
-```
-
-Deliverable scope is complete; live lab acceptance continues after submission.
-See [submission status](docs/submission-status.md) for the exact split.
-<!-- submission-status:end -->
-
 <!-- sprint-progress:start -->
 **Sprint progress**
 
