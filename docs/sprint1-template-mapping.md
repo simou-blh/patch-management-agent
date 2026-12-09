@@ -61,7 +61,7 @@ Blocked mutation templates (must remain blocked in Sprint 1):
   `python -m patch_agent.collector` (wrong target set and stale evidence were rejected).
 - [x] Transport follows `scripts/collect_evidence.sh`: the operator extracts `fleet_evidence`
   from its own inspection run; no model-authored evidence.
-- [ ] Runbook updated with sanitized evidence/log references and command transcript.
+- [x] Runbook updated with sanitized evidence/log references and command transcript.
 
 ## Local evidence available now
 

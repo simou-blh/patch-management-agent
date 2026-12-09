@@ -255,3 +255,23 @@ Live checks (`PENDING-LIVE`, run on the lab machine, results recorded separately
 - Semaphore answers; a read-only inspection template completes a task.
 - OpenCode lists both local adapters and returns per-host read-only inventory.
 - Approved and unapproved deployment requests both remain blocked.
+
+## 11. Sanitized stand-in transcript (2026-12-09)
+
+Commands actually run against the Docker stand-in lab (three Debian 12 containers
+vm-01..03). Raw logs stay outside Git; details and results are in
+[validation.md](validation.md#update-2026-12-09-sprint-1-stand-in-acceptance).
+
+- Semaphore `inspect` template: task #8 success, recap `ok=6/2/2`, contract-v1 envelope for
+  all three hosts; collector published `data/evidence.json`.
+- Advisory cache from the Debian tracker, assessment and plan generation; operator
+  approval at hash `441f6236…`.
+- Preflight with configuration backup and cached rollback artifact: `ready` on all hosts.
+- Canary patch/verify, a failed verification with successful bounded recovery
+  (package and `sshd_config`), then fleet patch/verify.
+- Facade fleet through Semaphore: tasks 24–32, report `succeeded`,
+  `report_audit` matched every job to its task log; failure stop with vm-03 untouched;
+  rejected, wrong-hash, duplicate and interrupted runs refused.
+- `setup/osquery_bootstrap.yml`: pinned SHA-256 install, `osqueryi` Debian 12 verification
+  on all hosts; snapshots `patchlab-vm-01-baseline` … `-03-baseline`.
+- `python scripts/demo.py`: `Demo passed`, 4 schema-validated reports.

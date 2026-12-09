@@ -647,3 +647,16 @@ executor/transport tests pass.
 Not verified: the VirtualBox lab, signed osquery, real Noyau certification. Sprints 2 and 3
 are complete; Sprint 4 completion is recorded here; Sprint 1 still needs signed osquery,
 the four S1.2b signatures, the S1.2d mapping confirmation and the S1.5d team walkthrough.
+
+## Update 2026-12-09 (Sprint 1 stand-in acceptance)
+
+| Check | Result | Tag |
+|---|---|---|
+| osquery bootstrap with pinned SHA-256 `8ae0416d…` | installed and `osqueryi` reports Debian 12 on vm-01..03 | `VERIFIED-LAB` |
+| Baselines | `docker commit` snapshots `patchlab-vm-01-baseline` … `-03-baseline` | `VERIFIED-LAB` |
+| Read-only Semaphore job | `inspect` task #8 success, all hosts | `VERIFIED-LAB` |
+| Sprint 1 walkthrough | `scripts/demo.py`: unapproved and approved deployments blocked; report artifacts valid | `VERIFIED-LOCAL` |
+| Mapping transcript | [sprint1-template-mapping.md](sprint1-template-mapping.md) complete; runbook section 11 | `VERIFIED-LOCAL` |
+
+Not verified: the VirtualBox lab and the real Noyau. S1.2b still needs the four owner
+signatures; every other Sprint 1 checkpoint is evidenced.
