@@ -5,7 +5,8 @@ This guide stands up the orchestration layer: Ansible Semaphore (UI/API on
 the three-VM lab. It complements [SETUP.md](../SETUP.md) §5 and records the
 failure modes found while bringing this exact stack live (2026-11-17/18).
 
-Everything below assumes: Vagrant lab running (`C:\lab`), the Kali WSL control
+Everything below assumes: Vagrant lab running (`C:\lab` on Windows or the equivalent
+Linux/WSL path), the Kali WSL control
 node cloned and tooled, and Docker Desktop with **WSL integration enabled for
 `kali-linux`** (Settings → Resources → WSL Integration).
 
@@ -137,12 +138,18 @@ compare fingerprints against each VM console first. `lab/semaphore_known_hosts`
 is in `.gitignore`.
 
 **b) Compose mount — note the container user.** The service runs as user
-`semaphore` (`HOME=/home/semaphore`), **not** root:
+`semaphore` (`HOME=/home/semaphore`), **not** root. The portable `compose.yml` has no lab
+paths; the optional lab override (`compose.lab.yml`) mounts the verified file:
 
 ```yaml
 volumes:
   - ./lab/semaphore_known_hosts:/home/semaphore/.ssh/known_hosts:ro
 ```
+
+Start it with `docker compose -f compose.yml -f compose.lab.yml up -d semaphore`. This works
+with Docker Desktop on Windows/WSL2 and with Docker Engine on any Linux distribution
+(Debian, Ubuntu, Kali, or another); use forward slashes for any absolute path you pass to
+`SEMAPHORE_GIT_MIRROR` or `SEMAPHORE_KNOWN_HOSTS`.
 
 **c) Override the image's ssh config (two options).** Windows bind-mounts
 appear as mode 0777, and ssh rejects group/world-writable config files, so
@@ -194,14 +201,20 @@ installing it):
 
 1. Build the mirror **without GitHub** from an existing clone:
    ```bash
-   git clone --mirror C:\Users\hp\OneDrive\Bureau\patch-management-agent C:\lab\git-mirror\patch-management-agent.git
+   git clone --mirror <path-to-your-clone> <mirror-path>/patch-management-agent.git
    ```
-2. Mount it plus a system gitconfig into the container (`compose.yml`):
-   ```yaml
-   - C:\lab\git-mirror:/opt/git-mirror:ro
-   - ./lab/gitconfig:/etc/gitconfig:ro
+2. Start the container with the **optional lab override**. The base compose is portable;
+   this override adds the mirror, host keys and system gitconfig:
+
+   ```bash
+   docker compose -f compose.yml -f compose.lab.yml up -d semaphore
    ```
-   with `lab/gitconfig` containing:
+
+   The override mounts `${SEMAPHORE_GIT_MIRROR:-./lab/git-mirror}` at
+   `/opt/git-mirror` and `${SEMAPHORE_KNOWN_HOSTS:-./lab/semaphore_known_hosts}` at
+   `/home/semaphore/.ssh/known_hosts`. On Windows, set both with forward slashes, for
+   example `SEMAPHORE_GIT_MIRROR=C:/lab/git-mirror`. Create the known-hosts file first
+   (section 6a); it is git-ignored. `lab/gitconfig` contains:
    ```ini
    [safe]
        directory = /opt/git-mirror/patch-management-agent.git
@@ -211,9 +224,8 @@ installing it):
 3. Point the repository object at the mirror (operator, via UI or API):
    `git_url = file:///opt/git-mirror/patch-management-agent.git`
 4. **Maintenance:** refresh the mirror when the network cooperates:
-   `git -C C:\lab\git-mirror\patch-management-agent.git remote update`
-   (or re-clone from GitHub/Gitea). Until refreshed, tasks run the mirrored
-   commit, not the newest upstream state.
+   `git -C <mirror-path> remote update` (or re-clone from GitHub/Gitea). Until
+   refreshed, tasks run the mirrored commit, not the newest upstream state.
 
 **Auth-key fact (corrects an earlier assumption):** Vagrant generates a
 **different SSH keypair per machine**, so one Semaphore key-store entry only

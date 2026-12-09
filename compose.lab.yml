@@ -1,0 +1,26 @@
+# Optional lab-only override: local git mirror and verified host keys.
+#
+# The base compose.yml is portable and needs nothing from the lab. Use this
+# file only when you run the mirror/known-hosts setup from
+# docs/semaphore-setup.md section 7b:
+#
+#   docker compose -f compose.yml -f compose.lab.yml up -d semaphore
+#
+# Both sources use relative defaults so Linux and Windows hosts work;
+# override them with environment variables when your files live elsewhere:
+#
+#   SEMAPHORE_GIT_MIRROR=C:/lab/git-mirror \
+#   SEMAPHORE_KNOWN_HOSTS=./lab/semaphore_known_hosts \
+#   docker compose -f compose.yml -f compose.lab.yml up -d semaphore
+#
+# Create lab/semaphore_known_hosts (git-ignored) first; see the setup guide.
+services:
+  semaphore:
+    environment:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /opt/git-mirror/patch-management-agent.git
+    volumes:
+      - ${SEMAPHORE_KNOWN_HOSTS:-./lab/semaphore_known_hosts}:/home/semaphore/.ssh/known_hosts:ro
+      - ${SEMAPHORE_GIT_MIRROR:-./lab/git-mirror}:/opt/git-mirror:ro
+      - ./lab/gitconfig:/etc/gitconfig:ro

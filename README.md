@@ -2,6 +2,8 @@
 
 AI-assisted patch management for Debian fleets: inventory, security update prioritization, human approval, and canary rollout.
 
+Part of **IDK (Intelligent Deployment Kit)**; this repository is the patch management agent.
+
 **Implementation**
 
 ```text

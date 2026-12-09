@@ -497,7 +497,7 @@ isolation, purge, status auth and both alert paths. The runtime dependencies in
 
 Not verified: the Docker image build and runtime smoke test (the local Docker engine was
 not running), and nothing ran on the lab. The scaffold's `agent.manifest.json` keeps the
-placeholder `team_name`; the `agent/` service replaces it with `Equipe Patch Management`.
+placeholder `team_name`; the `agent/` service uses `IDK`.
 Set the container `base_url` when the service is cloned into the platform repository. The 400 skips are the Linux-only `dpkg --compare-versions`
 cross-checks. No `plan.md` checkpoint is ticked and deployment remains blocked.
 
