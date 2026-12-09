@@ -2,11 +2,22 @@
 
 AI-assisted patch management for Debian fleets: inventory, security update prioritization, human approval, and canary rollout.
 
+<!-- submission-status:start -->
+**Submission readiness**
+
+```text
+Submission  [████████████████████] 100%  code, tests, docs, CI, Docker, license, teacher agent
+```
+
+Deliverable scope is complete; live lab acceptance continues after submission.
+See [submission status](docs/submission-status.md) for the exact split.
+<!-- submission-status:end -->
+
 <!-- sprint-progress:start -->
 **Sprint progress**
 
 ```text
-Sprint 1  Lab & trusted evidence  [████████████░░░░░░░░]  60%  2/5 full checkpoints
+Sprint 1  Lab & trusted evidence  [█████████████░░░░░░░]  65%  2/5 full checkpoints
 Sprint 2  Assessment & readiness  [███████████████░░░░░]  75%  3/5 full checkpoints
 Sprint 3  Canary & recovery       [████████████████░░░░]  80%  4/5 full checkpoints
 Sprint 4  Fleet & delivery        [████████░░░░░░░░░░░░]  40%  2/5 full checkpoints
