@@ -40,19 +40,39 @@ class TemplateMap:
         missing = set(STAGES) - set(mapping)
         if missing:
             raise ValueError(f"missing logical templates: {', '.join(sorted(missing))}")
-        for stage, template_id in mapping.items():
-            if not isinstance(template_id, int) or template_id <= 0:
-                raise ValueError(f"{stage} template id must be a positive integer")
+        for stage, value in mapping.items():
+            if isinstance(value, int):
+                if value <= 0:
+                    raise ValueError(f"{stage} template id must be a positive integer")
+                continue
+            if isinstance(value, dict):
+                if not value:
+                    raise ValueError(f"{stage} host map must not be empty")
+                for host, template_id in value.items():
+                    if not isinstance(host, str) or not host:
+                        raise ValueError(f"{stage} host keys must be non-empty strings")
+                    if not isinstance(template_id, int) or template_id <= 0:
+                        raise ValueError(
+                            f"{stage} template id for {host} must be a positive integer")
+                continue
+            raise ValueError(f"{stage} template id must be a positive integer or a host map")
         self.mapping = dict(mapping)
 
     @classmethod
     def from_file(cls, path):
         return cls(json.loads(Path(path).read_text(encoding="utf-8"))["templates"])
 
-    def require(self, stage):
+    def require(self, stage, host=None):
         if stage not in self.mapping:
             raise ValueError(f"unknown stage: {stage}")
-        return self.mapping[stage]
+        value = self.mapping[stage]
+        if isinstance(value, int):
+            return value
+        if host is None:
+            raise ValueError(f"{stage} requires a host-specific template")
+        if host not in value:
+            raise ValueError(f"no {stage} template for host {host}")
+        return value[host]
 
 
 class RunStore:
@@ -220,7 +240,7 @@ class ExecutionFacade:
             raise ValueError("host outside the approved plan")
         if stage in MUTATING and not self.allow_mutation:
             raise ValueError("mutation is blocked until the operator enables it")
-        template = self.templates.require(stage)
+        template = self.templates.require(stage, host)
         task = self.transport.start(template, host, dict(extra_vars or {}))
         task_id = task.get("task_id")
         if not isinstance(task_id, str) or not task_id:

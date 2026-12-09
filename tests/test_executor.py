@@ -151,3 +151,21 @@ def test_template_map_reads_operator_file(tmp_path):
                                                "patch": 4, "verify": 2, "recover": 5}}),
                     encoding="utf-8")
     assert TemplateMap.from_file(path).require("verify") == 2
+
+def test_template_map_supports_per_host_templates():
+    mapping = TemplateMap({
+        "inspect": 1,
+        "preflight": {"vm-01": 2, "vm-02": 3},
+        "patch": {"vm-01": 4, "vm-02": 5},
+        "verify": 6,
+        "recover": 7,
+    })
+    assert mapping.require("preflight", "vm-01") == 2
+    assert mapping.require("patch", "vm-02") == 5
+    assert mapping.require("verify", "vm-01") == 6
+    with pytest.raises(ValueError, match="no preflight template"):
+        mapping.require("preflight", "vm-03")
+    with pytest.raises(ValueError, match="host-specific"):
+        mapping.require("preflight")
+    with pytest.raises(ValueError, match="host map must not be empty"):
+        TemplateMap({"inspect": 1, "preflight": {}, "patch": 4, "verify": 2, "recover": 5})

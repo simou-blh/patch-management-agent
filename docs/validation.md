@@ -622,3 +622,28 @@ per-host isolation through the Semaphore API until the upstream `limit` bug is w
 (host-specific inventories/templates are the candidate fix). The facade still blocks a
 duplicate run (`run already exists`). Deployment and fleet execution remain blocked by
 default.
+
+## Update 2026-12-09 (facade fleet, per-host isolation and delivery)
+
+Continues the Docker stand-in lab record. The upstream Semaphore API ignores the task
+`limit` field (semaphoreui/semaphore#3029), so per-host isolation now uses one inventory
+and one template per host: 3 inventories, 15 templates. `TemplateMap` accepts host maps
+(`{"preflight": {"vm-01": 10, ...}}`), and the facade resolves `(stage, host)`; 47
+executor/transport tests pass.
+
+| Check | Result | Tag |
+|---|---|---|
+| Full fleet through the facade (`lab-2026-12-09f`, tasks 24–32) | `succeeded`; 9 executed jobs, each on its own host inventory | `VERIFIED-LAB` |
+| Report/log audit, full report | `report lab-2026-12-09f: 9 executed job(s) backed by their logs` | `VERIFIED-LAB` |
+| Canary-only report (`lab-2026-12-09g`, tasks 33–35) | `partial`; explicit skipped vm-02/vm-03; audit passes | `VERIFIED-LAB` |
+| Failure stop (`lab-2026-12-09h`, vm-02 offline) | `partial`: vm-02 preflight failed, vm-03 untouched (`libzstd1` still `1.5.4+dfsg2-5`) | `VERIFIED-LAB` |
+| Rejected approval | transport refused: plan must be approved at the expected hash | `VERIFIED-LAB` |
+| Changed hash | transport refused with the same gate | `VERIFIED-LAB` |
+| Interrupted / duplicate run | transport killed mid-run; rerun refused: `run already exists: lab-2026-12-09k` | `VERIFIED-LAB` |
+| Recovery evidence | failed verification restored package and `sshd_config`; follow-up verify passed, `manual_intervention=false` | `VERIFIED-LAB` |
+| Demo | `python scripts/demo.py` | `Demo passed`; 4 schema-validated reports | `VERIFIED-LOCAL` |
+| Release | `v1.1.0` tag on the delivery commit | `VERIFIED-LOCAL` |
+
+Not verified: the VirtualBox lab, signed osquery, real Noyau certification. Sprints 2 and 3
+are complete; Sprint 4 completion is recorded here; Sprint 1 still needs signed osquery,
+the four S1.2b signatures, the S1.2d mapping confirmation and the S1.5d team walkthrough.
