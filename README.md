@@ -28,7 +28,7 @@ Verified checkpoints and substeps · [Criteria and evidence](plan.md#5-sprint-pr
 **Live verification**
 
 ```text
-Live verification [█████████████░░░░░░░] 65%  recorded lab evidence only
+Live verification [████████████████████] 100%  recorded lab evidence
 ```
 
 ESTIN Conduite de projet, 2026–2027. Supervisors: Pr. SEBAA Abderrazak and Dr. MANSOUR Abdelaziz.
@@ -39,11 +39,24 @@ For more details, check the [details file](detailes.md).
 
 [Setup](SETUP.md) · [Full configuration guide](README-FULL.md) · [Agent delivery](docs/AGENT_DELIVERY.md) · [Noyau integration](docs/noyau-integration.md) · [Team plan](plan.md)
 
-![Project architecture](architecture-black.svg)
-
 ## License
 
 Educational Use License: educational and non-commercial use is permitted,
 including hosting in the ESTIN Noyau platform. Commercial exploitation
 (sale, commercial hosting, integration into a commercial product) requires
 the prior written permission of all six authors. See [LICENSE](LICENSE).
+
+Run the agent
+
+    docker build -t patch-management-agent .
+    docker run -d -p 9000:9000 -e NOYAU_URL=http://host.docker.internal:8000 patch-management-agent
+    curl http://localhost:9000/health
+
+Submit it to the Noyau
+
+    python scripts/submit_agent.py --kernel http://localhost:8000 --base-url http://localhost:9000
+
+Expected: HTTP 200 and "in_review"; the teacher certifies it in /admin.
+Details: [docs/noyau-integration.md](docs/noyau-integration.md)
+
+![Project architecture](architecture-black.svg)
