@@ -45,16 +45,19 @@ docker build -t patch-management-agent .
 
 ### WSL side
 
-Prefer a WSL-native clone; it avoids Windows ownership and `.venv` conflicts:
+A WSL-native clone is optional. Use `/root/patch-management-agent` if it already exists;
+otherwise keep the `/mnt/c/...` checkout (add the `safe.directory` exception and use a
+separate `UV_PROJECT_ENVIRONMENT`). Only clone if you want a clean WSL-owned tree.
 
 ```bash
 wsl -d kali-linux -u root
-git clone https://github.com/simou-blh/patch-management-agent.git /root/patch-management-agent
-cd /root/patch-management-agent
-git rev-parse --short HEAD          # expect 53ac191 or newer
 export PATH="$HOME/.local/bin:$PATH"
-command -v uv || curl -LsSf https://astral.sh/uv/install.sh | sh
-uv sync
+/root/.local/bin/uv tool install ansible-core   # if ansible/ansible-playbook are missing
+cd /root/patch-management-agent 2>/dev/null || \
+  cd /mnt/c/Users/Abdallah/Desktop/ConduiteDeProjet/root/patch-management-agent
+git rev-parse --short HEAD          # expect 53ac191 or newer
+command -v ansible-playbook
+uv sync                             # or the separate WSL environment below
 ```
 
 If you insist on running from the Windows-mounted checkout:
@@ -83,6 +86,21 @@ bash scripts/check_env.sh --live
 reachable from WSL, test `curl -s "$SEMAPHORE_URL/api/ping"`; then either use the Windows
 host address with a compose port binding that listens beyond loopback, or run the showcase
 from Windows. Do not continue until this answers `pong`.
+
+Docker Desktop must have WSL integration enabled for `kali-linux`:
+Settings → Resources → WSL Integration → toggle `kali-linux` → Apply & Restart. Until then
+`docker` exists in WSL but `docker info` fails.
+
+The SSH/osquery checks need the three Debian VMs running at `192.168.56.11–13` and the
+keys named by `lab/hosts.json` (`~/.ssh/patch-lab/vm-01`, `vm-02`, `vm-03`). Without the
+lab host or Taha's VM keys, those checks fail even though the code is correct.
+
+A passing gate prints, for every tool, `OK <tool>`; `ansible all -m ping` and
+`ssh vm-01/02/03` are `OK`; each VM reports Debian 12 osquery evidence; and Semaphore
+answers `pong`. `SKIP semaphore auth` is acceptable when `SEMAPHORE_API_TOKEN` is unset.
+The current `FAIL docker info`, `FAIL ansible all -m ping`, `FAIL ssh vm-*` and missing
+osquery evidence therefore mean the WSL/Docker/VM environment is incomplete, not that the
+agent code is wrong.
 
 ### What the commands do
 
