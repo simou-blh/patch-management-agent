@@ -6,6 +6,107 @@ one to test now**; the others are fallbacks for time, machines, or debugging.
 Common rule for every approach: `main` at `39c7918` or newer, clean `git status`, and no
 secrets on screen.
 
+## Pre-video configuration (once, off camera)
+
+### Windows side
+
+```powershell
+cd patch-management-agent
+git fetch origin
+git status --short
+```
+
+`.env` must exist with `SEMAPHORE_ADMIN_PASSWORD` and `SEMAPHORE_ACCESS_KEY_ENCRYPTION`.
+It is git-ignored; never print or record it.
+
+```powershell
+docker compose up -d semaphore
+curl http://localhost:3000/api/ping        # expect: pong
+docker compose -f compose.yml -f compose.lab.yml config --quiet
+```
+
+If the Semaphore login is rejected (`401`) because an old volume has a different admin
+password, reset only the local Semaphore data:
+
+```powershell
+docker compose down
+docker volume rm patch-management-agent_semaphore_config patch-management-agent_semaphore_tmp
+docker compose up -d semaphore
+```
+
+This deletes local projects/templates but not the repository. Then log in with the password
+in `.env`.
+
+Build the agent once for the contract/Noyau segment:
+
+```powershell
+docker build -t patch-management-agent .
+```
+
+### WSL side
+
+Prefer a WSL-native clone; it avoids Windows ownership and `.venv` conflicts:
+
+```bash
+wsl -d kali-linux -u root
+git clone https://github.com/simou-blh/patch-management-agent.git /root/patch-management-agent
+cd /root/patch-management-agent
+git rev-parse --short HEAD          # expect 53ac191 or newer
+export PATH="$HOME/.local/bin:$PATH"
+command -v uv || curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+If you insist on running from the Windows-mounted checkout:
+
+```bash
+git config --global --add safe.directory \
+  /mnt/c/Users/Abdallah/Desktop/ConduiteDeProjet/root/patch-management-agent
+export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/patch-agent"
+cd /mnt/c/Users/Abdallah/Desktop/ConduiteDeProjet/root/patch-management-agent
+uv sync
+```
+
+Never run `uv sync` into the shared Windows `.venv`; Linux and Windows virtual
+environments are not interchangeable.
+
+Set the operator environment (before recording, never on camera):
+
+```bash
+export PATCH_AGENT_EVIDENCE_MAX_AGE_SECONDS=7200      # not PATCH8AGENT
+export SEMAPHORE_ADMIN_PASSWORD="$(grep '^SEMAPHORE_ADMIN_PASSWORD=' .env | cut -d= -f2-)"
+export SEMAPHORE_URL=http://localhost:3000
+bash scripts/check_env.sh --live
+```
+
+`check_env.sh` calls `uv run --no-sync`, so `uv` must be on `PATH`. If Semaphore is not
+reachable from WSL, test `curl -s "$SEMAPHORE_URL/api/ping"`; then either use the Windows
+host address with a compose port binding that listens beyond loopback, or run the showcase
+from Windows. Do not continue until this answers `pong`.
+
+### What the commands do
+
+| Command | Purpose |
+|---|---|
+| `git fetch/pull` | update the checkout; `--ff-only` refuses divergent local history |
+| `git rev-parse --short HEAD` | prove the exact reviewed commit |
+| `git status --short` | show local changes; a dirty tree is not showcase-ready |
+| `export ...` | environment for the collector, Semaphore and scripts |
+| `bash scripts/check_env.sh --live` | gate: tools + Docker + Ansible + osquery + SSH + Semaphore |
+| `docker compose up -d semaphore` | start the operator UI/API |
+| `uv sync` | create the WSL Python environment from `uv.lock` |
+| `docker build ...` | build the agent image for the contract/Noyau segment |
+
+### Before the camera
+
+```bash
+git status --short          # move the PDF out and restore .gitignore if you want it empty
+bash scripts/check_env.sh --live
+```
+
+Clear the terminal, close `.env`, `local.md`, `data/` and `agent-data/`, and do not show
+tenant keys, passwords or logs.
+
 ## Approach A — real VMs + Semaphore + WSL (primary)
 
 What it proves: the full operator flow on real Debian 12 hosts — inventory evidence, real
