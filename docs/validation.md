@@ -660,3 +660,25 @@ the four S1.2b signatures, the S1.2d mapping confirmation and the S1.5d team wal
 
 Not verified: the VirtualBox lab and the real Noyau. S1.2b still needs the four owner
 signatures; every other Sprint 1 checkpoint is evidenced.
+
+## Update 2026-12-10 (Noyau end-to-end integration)
+
+Verified against the teacher-provided Noyau v1 archive (FastAPI + PostgreSQL 16) running
+locally, with our agent image built from this repository. This is the local Noyau, not the
+teacher's live instance; details and commands are in [noyau-integration.md](noyau-integration.md).
+
+| Check | Result | Tag |
+|---|---|---|
+| Noyau startup and admin login | OK, role `platform_admin` | `VERIFIED-NOYAU-LOCAL` |
+| Agent image + `/health` | standard envelope, port 9000 | `VERIFIED-NOYAU-LOCAL` |
+| Manifest submission via `scripts/submit_agent.py` | HTTP 200, agent `in_review` | `VERIFIED-NOYAU-LOCAL` |
+| Admin certify + publish | OK, agent in catalogue | `VERIFIED-NOYAU-LOCAL` |
+| Company signup + subscription | `active`; Noyau called `/tenant/activate` successfully | `VERIFIED-NOYAU-LOCAL` |
+| Tenant status with Noyau key | `state: running` | `VERIFIED-NOYAU-LOCAL` |
+| Webhook alert | `status: ok` with event id | `VERIFIED-NOYAU-LOCAL` |
+| Cancel subscription | `Souscription annulée`; tenant directory purged; status rejected | `VERIFIED-NOYAU-LOCAL` |
+| Raw manifest submission | HTTP 422 — the docs say raw, the code requires flattened fields; the adapter is required | `VERIFIED-NOYAU-LOCAL` |
+| Duplicate submission | HTTP 400, slug already exists | `VERIFIED-NOYAU-LOCAL` |
+
+The submission to the teacher's own Noyau remains a `POST /agents/submit` against their URL;
+the command is in the guide.
